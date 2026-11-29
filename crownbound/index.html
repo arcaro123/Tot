@@ -1325,7 +1325,7 @@ const eventTypes34=[
 ];
 function recordCouncil34(text){let v=state34();v.history.unshift('Dia '+s.day+' · '+text);v.history=v.history.slice(0,20);s.eventHistory.unshift('Dia '+s.day+' · '+text);s.eventHistory=s.eventHistory.slice(0,12);log(text);dirty=true}
 function eventDay34(){let v=state34();for(let q of v.events.slice())if(s.day>q.until)resolveEvent34(q.id,'wait',true);if(s.pop<2||s.day%3!==0||v.events.length>=3||v.lastEvent===s.day)return;v.lastEvent=s.day;let options=eventTypes34.filter(e=>e.id!=='rain'||s.caravans.length);let e=options[Math.floor(hash(s.day,s.nextResident||1,3408)*options.length)];v.events.push({id:s.day+'-'+e.id,type:e.id,until:s.day+3});recordCouncil34('Nou esdeveniment: '+e.title+' · Consell de govern')}
-function resolveEvent34(id,choice,automatic=false){let v=state34(),q=v.events.find(q=>q.id===id);if(!q)return;let e=eventTypes34.find(e=>e.id===q.type);if(!e)return;let outcome='';
+function resolveEvent34(id,choice,automatic=false){let v=state34(),q=v.events.find(q=>q.id===id);if(!q)return;let e=eventTypes34.find(e=>e.id===q.type);if(!e)return;let before=resourceSnapshot(),outcome='';if(!automatic&&!e.options.some(([key])=>key===choice))return;
  function cost(c){if(!enough(c)){toast('No hi ha prou recursos per aplicar aquesta decisió.');return false}pay(c);return true}
  if(q.type==='harvest'){if(choice==='sell'){s.gold+=8;outcome='Excedent venut: +8 or'}else{s.food+=12;outcome='Collita reservada: +12 aliments'}}
  else if(q.type==='rain'){if(choice==='repair'){if(!cost({wood:4}))return;outcome='Camins reparats'}else{for(let c of s.caravans)c.left++;outcome='Caravanes retardades un dia'}}
@@ -1335,7 +1335,7 @@ function resolveEvent34(id,choice,automatic=false){let v=state34(),q=v.events.fi
  else if(q.type==='community'&&choice==='party'){if(!cost({gold:6,food:3}))return;civic().communityUntil=s.day+2;s.rep+=1;outcome='Trobada celebrada: +1 prestigi i benestar temporal'}
  else if(q.type==='gift'){if(choice==='prestige'){s.rep+=3;outcome='Relacions reforçades: +3 prestigi'}else if(choice==='gift'){s.stone+=8;outcome='Regal acceptat: +8 pedra'}else outcome='Regal no reclamat'}
  else outcome='Oportunitat ajornada';
- v.events=v.events.filter(x=>x!==q);recordCouncil34(e.title+' · '+outcome);if(!automatic){limitStorage({});save(false);update()}
+ v.events=v.events.filter(x=>x!==q);recordCouncil34(e.title+' · '+outcome);if(!automatic){limitStorage(before);save(false);update()}
 }
 function councilSummary34(){let n=state34().events.length;return '<div class="panel"><h3>Consell de govern</h3>'+lineInfo('Esdeveniments pendents',n)+'<button class="wide" data-nav30="council">Obrir consell</button></div>'}
 function renderCouncil34(){markTab('council');let v=state34(),st=stat(),r=rateEstimate(),e=$('side'),proposals=[];
