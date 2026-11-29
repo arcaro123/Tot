@@ -496,7 +496,7 @@ function economySlice(fraction,scheduled=false){if(fraction<=0)return;let a=sche
  if(scheduled&&workTime('production'))harvestForest(fraction*workFactor*difficult.production,cap);if(scheduled){tourismTick();civilGuardTick(fraction)}let cost=operatingCosts(workers()),need=cost.food*fraction,breadUse=Math.min(s.bread,need*.3);s.bread-=breadUse;s.food=Math.max(0,s.food-need+breadUse);s.goods=Math.max(0,s.goods-cost.goods*fraction);if(!s.society.civic.taxEnabled)s.gold+=s.pop*s.tax/10*fraction;let due=cost.gold*fraction,paid=Math.min(s.gold,due);recordDepartments29(fraction,due?paid/due:0);s.gold-=paid;creditWages(fraction,due>0?paid/due:0);s.society.today.payroll+=paid;s.unpaid=clamp((s.unpaid||0)+(due-paid)-paid*.5,0,Math.max(1,s.pop*3));}
 function earlyArrival(dt){if(!count('hall')){s.earlyTimer=0;return false}let st=stat(),d=difficulty();if(st.beds<=s.pop+childCount()||s.food<foodReserve()||st.happy<d.minHappy){s.earlyTimer=0;return false}let interval=arrivalInterval();s.earlyTimer+=dt;if(s.earlyTimer<interval)return false;s.earlyTimer-=interval;s.pop++;s.arrivals++;syncResidents();dirty=true;log(personInfo(s.residents.at(-1)).name+' s’ha instal·lat a la vall.');toast('Un nou habitant!');checkQuest();save(false);return true}
 let hudAccum=0;
-function simulateProsperity(dt){let previous=resourceSnapshot();economySlice(dt/(24*hourSeconds[speed]),true);limitStorage(previous);earlyArrival(dt);trackEconomy();hudAccum+=dt;if(hudAccum>=.5){hudAccum=0;refreshAdvisorLive();let e=$('resources');if(e){let values=e.querySelectorAll('.res b');Object.keys(names).forEach((k,i)=>{if(values[i])values[i].textContent=Math.floor(s[k])})}}}
+function simulateProsperity(dt){let previous=resourceSnapshot();economySlice(dt/(24*hourSeconds[speed]),true);limitStorage(previous);earlyArrival(dt);trackEconomy();hudAccum+=dt;if(hudAccum>=.5&&!document.hidden&&!simBatching){hudAccum=0;refreshAdvisorLive();let e=$('resources');if(e){let values=e.querySelectorAll('.res b');Object.keys(names).forEach((k,i)=>{if(values[i])values[i].textContent=Math.floor(s[k])})}}}
 function worldEvent(){if(s.day%3!==0||!s.pop)return;let roll=Math.floor(hash(s.day,51)*4),msg;if(roll===0){s.food+=8;msg='Bona collita: +8 aliments.'}else if(roll===1){s.gold+=12;msg='Visitants de pas: +12 or.'}else if(roll===2&&s.caravans.length){s.caravans[0].left++;msg='Camí enfangat: una caravana triga un dia més.'}else{s.rep+=2;msg='La vall guanya fama: +2 prestigi.'}s.eventHistory.unshift('Dia '+s.day+' · '+msg);s.eventHistory=s.eventHistory.slice(0,8);log(msg)}
 function finishExpedition(e){let n=hash(e.seed||1,e.rank||1,Math.floor(e.days||1)),full=n>.24,f=full?1:.6;let gold=Math.floor(e.reward*f),qty=Math.floor(e.qty*f);s.gold+=gold;s[e.res]+=qty;s.rep+=full?(e.rank===1?4:7):2;s.missions++;let msg=(e.adventurer||'Companyia de la vall')+' · '+e.title+' — '+(full?'Objectiu assolit':'Retorn amb troballes parcials')+' · +'+gold+' or, +'+qty+' '+names[e.res];s.missionHistory.unshift(msg);s.missionHistory=s.missionHistory.slice(0,8);log(msg)}
 function signPact(i){if(!kingdom[i]||s.pacts[i]||s.kingdomRep[i]<20||s.gold<40)return false;s.gold-=40;s.pacts[i]=true;log('Acord comercial amb '+kingdom[i].n);save(false);update();return true}
@@ -1061,5 +1061,92 @@ function initNavigation30(){let side=$('side');document.addEventListener('click'
 
 function foldSettings30(e){for(let panel of Array.from(e.querySelectorAll('.panel.civicSettings,.professionInfo,.upgradePreview'))){if(panel.closest('details')||panel.id==='work30')continue;let h=panel.querySelector('h3'),title=h?.textContent|| (panel.classList.contains('professionInfo')?'Professió i personal':panel.classList.contains('upgradePreview')?'Millorar edifici':'Configuració');let d=document.createElement('details'),summary=document.createElement('summary');d.className='fold30';summary.textContent=title;d.appendChild(summary);panel.parentNode.insertBefore(d,panel);d.appendChild(panel);if(h)h.classList.add('fold30title')} }
 function showCrash(error){let panel=document.getElementById('crashRecovery');if(!panel){panel=document.createElement('div');panel.id='crashRecovery';panel.style.cssText='position:fixed;z-index:99999;left:50%;top:50%;transform:translate(-50%,-50%);background:#24382d;color:#f1e3c3;border:1px solid #d9bc7c;padding:20px;border-radius:10px;width:min(420px,90vw);box-shadow:0 8px 35px #0008;font:14px system-ui';let h=document.createElement('h3');h.textContent='El joc s’ha aturat per un error';let p=document.createElement('p');p.textContent='La partida no s’ha reiniciat. Recarrega la pàgina. Si es repeteix, envia’ns el missatge següent:';let msg=document.createElement('p');msg.style.cssText='overflow-wrap:anywhere;font-family:monospace';msg.textContent=String(error?.message||error);let btn=document.createElement('button');btn.textContent='Recarregar sense reiniciar';btn.onclick=()=>window.location.reload();panel.appendChild(h);panel.appendChild(p);panel.appendChild(msg);panel.appendChild(btn);document.body.appendChild(panel)}}
-C.oncontextmenu=e=>e.preventDefault();C.addEventListener('pointerdown',e=>{let [x,y]=pointer(e);if(view==='visit'){foreignPointerDown(e,x,y);return}if(view==='world'){if(e.button!==0)return;let home=wp(44,53);if(Math.hypot(x-home[0],y-home[1])<18){setView('local');return}let best=nearestNode(x,y,32);if(best!==null){nodeId=best;selectTab('trade')}return}if(e.button===1||e.button===2||e.shiftKey){C.setPointerCapture(e.pointerId);pan={x,y,cx:planning?planX:cam.x,cy:planning?planY:cam.y};return}if(e.button!==0)return;if(!movePlan&&tool==='select'){let id=pickPerson(x,y);if(id!==null){openPerson(id);return}selectedPerson=null}if(planning){planClick(x,y);return}let [a,b]=cellAt(x,y);if(!movePlan&&tool==='select'){let hit=pickVisibleBuilding(x,y);if(hit!==null){place(hit);return}}if(isBuildTool(tool)||movePlan){let k=ensureWorldCell(a,b,movePlan?buildingSize(s.buildings[movePlan.source]):defaultSize(tool));if(k!==null)place(k)}else if(valid(a,b))place(ix(a,b))});C.addEventListener('pointermove',e=>{let [x,y]=pointer(e);if(view==='visit'){if(pan?.foreign){foreignCamera.x=pan.cx+x-pan.x;foreignCamera.y=pan.cy+y-pan.y}return}if(view==='world'){worldHover=nearestNode(x,y,32);return}if(pan){if(planning){planX=pan.cx+x-pan.x;planY=pan.cy+y-pan.y}else{cam.x=pan.cx+x-pan.x;cam.y=pan.cy+y-pan.y}return}if(planning){planHover=planCell(x,y);return}let [a,b]=cellAt(x,y);hover=valid(a,b)?ix(a,b):null});C.onpointerup=C.onpointercancel=()=>{pan=null};C.onpointerleave=()=>{hover=null;planHover=null;worldHover=null};C.addEventListener('wheel',e=>{e.preventDefault();if(view==='visit')foreignZoom(e.deltaY<0?1.12:1/1.12,...pointer(e));else if(view==='local')zoomAt(e.deltaY<0?1.12:1/1.12,...pointer(e))},{passive:false});$('localBtn').onclick=()=>{if(batch.length)return toast('Confirma o cancel·la les obres pendents.');leavePlan();setView('local')};$('worldBtn').onclick=()=>setView('world');$('plus').onclick=()=>zoom(1.2);$('minus').onclick=()=>zoom(1/1.2);$('center').onclick=center;$('caveFocus').onclick=()=>{setView('local');let [a,b]=iso(caveCell%W,Math.floor(caveCell/W));cam.x=-a*cam.z;cam.y=-b*cam.z;toast('Gruta de la Boira · Paratge natural')};$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));function pause(v){paused=v;$('pause').textContent=v?'▶':'Ⅱ'}$('pause').onclick=()=>pause(!paused);$('speed').onclick=()=>{speed=speed%4+1;$('speed').textContent=speed+'×';$('speed').title=speedLabel(speed);toast(speedLabel(speed));dirty=true};$('save').onclick=()=>save();$('help').onclick=()=>{pause(true);$('story').classList.remove('hide');$('start').textContent='Continuar →';$('reset').classList.remove('hidden')};$('start').onclick=()=>{s.seen=true;$('story').classList.add('hide');pause(false);save(false)};$('reset').onclick=()=>realmConfirm('Començar una nova partida','La partida local actual es perdrà. Vols fundar un poble nou?','Nova partida',()=>{leavePlan();fresh();npcMotion.clear();dailyMotion.clear();livingCache={sig:'',list:[]};routeCache.clear();npcTime=0;cancelMove(false);pending=null;selected=null;dayClock=3;setView('local');center();setTool('select');selectTab('detail');showInfo(false);showBuild(false);save(false);update();$('story').classList.add('hide');pause(false)});window.addEventListener('keydown',e=>{if($('realmDialog').open){if(e.key==='Escape'){e.preventDefault();finishRealmConfirm(false)}return}if(!$('guideModal').classList.contains('hide')){if(e.key==='Escape')$('closeGuide').click();return}if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName)||!$('story').classList.contains('hide'))return;if(e.code==='Space'){e.preventDefault();pause(!paused)}if(e.key==='Escape'&&view==='visit'){setView('world');return}if(e.key==='Escape'){if(batch.length){batch=[];syncPlanControls();return}cancelMove(false);pending=null;setTool('select');selected=null;renderSide()}if(e.key.toLowerCase()==='r'&&movePlan){movePlan.rot=(movePlan.rot+1)%4;renderMove()}else if(e.key.toLowerCase()==='r'&&pending){pending.rot=(pending.rot+1)%4;placementFace=pending.rot;renderPlacement()}if(view==='visit'){let dx=(e.key==='ArrowLeft'||e.key==='a'?40:0)-(e.key==='ArrowRight'||e.key==='d'?40:0),dy=(e.key==='ArrowUp'||e.key==='w'?40:0)-(e.key==='ArrowDown'||e.key==='s'?40:0);foreignCamera.x+=dx;foreignCamera.y+=dy}if(view==='local'){let dx=(e.key==='ArrowLeft'||e.key==='a'?40:0)-(e.key==='ArrowRight'||e.key==='d'?40:0),dy=(e.key==='ArrowUp'||e.key==='w'?40:0)-(e.key==='ArrowDown'||e.key==='s'?40:0);if(planning){planX+=dx;planY+=dy}else{cam.x+=dx;cam.y+=dy}}});window.addEventListener('resize',resize);window.addEventListener('beforeunload',()=>save(false));if(!load())fresh();initIllustrations();initNpcAtlas();introUI();initGuide();initSound();initAdvisor();initExpansionUI();initForeignUI();initRealmConfirm();initNavigation30();syncUnlocks();resize();center();renderTools();setView('local');update();if(introLocked()){selectTab('detail');showInfo(false)}else showInfo(false);if(s.seen){$('story').classList.add('hide');pause(false)}else pause(true);let last=performance.now(),lastAutoSave=last;document.addEventListener('visibilitychange',()=>{last=performance.now()});function loop(now){let elapsed=Math.min(1,Math.max(0,(now-last)/1000)),dt=Math.min(.1,elapsed);last=now;drawTime+=dt*(paused?0:buildRate(speed));try{if(!paused){npcTime+=dt*buildRate(speed);tickPopulation();simulateProsperity(elapsed);construct(elapsed*buildRate(speed));advanceClock(elapsed,speed);if(now-lastAutoSave>=15000){lastAutoSave=now;save(false)}}soundTick();if(view==='visit')drawForeignTown(drawTime);else if(view==='local'){if(planning)drawPlan();else drawLocal(drawTime)}else drawWorld(drawTime);if(dirty)update();refreshHud()}catch(e){console.error('Error de renderitzat CROWNBOUND',e);pause(true);showCrash(e);return}if(tab==='detail'&&s.buildings[selected]?.project&&Math.floor(drawTime*2)!==Math.floor((drawTime-dt*buildRate(speed))*2))updateWork30();if(now>toastTimer)$('toast').classList.remove('show');requestAnimationFrame(loop)}requestAnimationFrame(loop);
+C.oncontextmenu=e=>e.preventDefault();C.addEventListener('pointerdown',e=>{let [x,y]=pointer(e);if(view==='visit'){foreignPointerDown(e,x,y);return}if(view==='world'){if(e.button!==0)return;let home=wp(44,53);if(Math.hypot(x-home[0],y-home[1])<18){setView('local');return}let best=nearestNode(x,y,32);if(best!==null){nodeId=best;selectTab('trade')}return}if(e.button===1||e.button===2||e.shiftKey){C.setPointerCapture(e.pointerId);pan={x,y,cx:planning?planX:cam.x,cy:planning?planY:cam.y};return}if(e.button!==0)return;if(!movePlan&&tool==='select'){let id=pickPerson(x,y);if(id!==null){openPerson(id);return}selectedPerson=null}if(planning){planClick(x,y);return}let [a,b]=cellAt(x,y);if(!movePlan&&tool==='select'){let hit=pickVisibleBuilding(x,y);if(hit!==null){place(hit);return}}if(isBuildTool(tool)||movePlan){let k=ensureWorldCell(a,b,movePlan?buildingSize(s.buildings[movePlan.source]):defaultSize(tool));if(k!==null)place(k)}else if(valid(a,b))place(ix(a,b))});C.addEventListener('pointermove',e=>{let [x,y]=pointer(e);if(view==='visit'){if(pan?.foreign){foreignCamera.x=pan.cx+x-pan.x;foreignCamera.y=pan.cy+y-pan.y}return}if(view==='world'){worldHover=nearestNode(x,y,32);return}if(pan){if(planning){planX=pan.cx+x-pan.x;planY=pan.cy+y-pan.y}else{cam.x=pan.cx+x-pan.x;cam.y=pan.cy+y-pan.y}return}if(planning){planHover=planCell(x,y);return}let [a,b]=cellAt(x,y);hover=valid(a,b)?ix(a,b):null});C.onpointerup=C.onpointercancel=()=>{pan=null};C.onpointerleave=()=>{hover=null;planHover=null;worldHover=null};C.addEventListener('wheel',e=>{e.preventDefault();if(view==='visit')foreignZoom(e.deltaY<0?1.12:1/1.12,...pointer(e));else if(view==='local')zoomAt(e.deltaY<0?1.12:1/1.12,...pointer(e))},{passive:false});$('localBtn').onclick=()=>{if(batch.length)return toast('Confirma o cancel·la les obres pendents.');leavePlan();setView('local')};$('worldBtn').onclick=()=>setView('world');$('plus').onclick=()=>zoom(1.2);$('minus').onclick=()=>zoom(1/1.2);$('center').onclick=center;$('caveFocus').onclick=()=>{setView('local');let [a,b]=iso(caveCell%W,Math.floor(caveCell/W));cam.x=-a*cam.z;cam.y=-b*cam.z;toast('Gruta de la Boira · Paratge natural')};$('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));function pause(v){captureSimulationTime();paused=v;$('pause').textContent=v?'▶':'Ⅱ'}$('pause').onclick=()=>pause(!paused);$('speed').onclick=()=>{captureSimulationTime();speed=speed%4+1;$('speed').textContent=speed+'×';$('speed').title=speedLabel(speed);toast(speedLabel(speed));dirty=true};$('save').onclick=()=>save();$('help').onclick=()=>{pause(true);$('story').classList.remove('hide');$('start').textContent='Continuar →';$('reset').classList.remove('hidden')};$('start').onclick=()=>{s.seen=true;$('story').classList.add('hide');pause(false);save(false)};$('reset').onclick=()=>realmConfirm('Començar una nova partida','La partida local actual es perdrà. Vols fundar un poble nou?','Nova partida',()=>{clearSimulationDebt();leavePlan();fresh();npcMotion.clear();dailyMotion.clear();livingCache={sig:'',list:[]};routeCache.clear();npcTime=0;cancelMove(false);pending=null;selected=null;dayClock=3;setView('local');center();setTool('select');selectTab('detail');showInfo(false);showBuild(false);save(false);update();$('story').classList.add('hide');pause(false)});window.addEventListener('keydown',e=>{if($('realmDialog').open){if(e.key==='Escape'){e.preventDefault();finishRealmConfirm(false)}return}if(!$('guideModal').classList.contains('hide')){if(e.key==='Escape')$('closeGuide').click();return}if(['INPUT','SELECT','BUTTON'].includes(e.target.tagName)||!$('story').classList.contains('hide'))return;if(e.code==='Space'){e.preventDefault();pause(!paused)}if(e.key==='Escape'&&view==='visit'){setView('world');return}if(e.key==='Escape'){if(batch.length){batch=[];syncPlanControls();return}cancelMove(false);pending=null;setTool('select');selected=null;renderSide()}if(e.key.toLowerCase()==='r'&&movePlan){movePlan.rot=(movePlan.rot+1)%4;renderMove()}else if(e.key.toLowerCase()==='r'&&pending){pending.rot=(pending.rot+1)%4;placementFace=pending.rot;renderPlacement()}if(view==='visit'){let dx=(e.key==='ArrowLeft'||e.key==='a'?40:0)-(e.key==='ArrowRight'||e.key==='d'?40:0),dy=(e.key==='ArrowUp'||e.key==='w'?40:0)-(e.key==='ArrowDown'||e.key==='s'?40:0);foreignCamera.x+=dx;foreignCamera.y+=dy}if(view==='local'){let dx=(e.key==='ArrowLeft'||e.key==='a'?40:0)-(e.key==='ArrowRight'||e.key==='d'?40:0),dy=(e.key==='ArrowUp'||e.key==='w'?40:0)-(e.key==='ArrowDown'||e.key==='s'?40:0);if(planning){planX+=dx;planY+=dy}else{cam.x+=dx;cam.y+=dy}}});window.addEventListener('resize',resize);window.addEventListener('beforeunload',()=>save(false));if(!load())fresh();initIllustrations();initNpcAtlas();introUI();initGuide();initSound();initAdvisor();initExpansionUI();initForeignUI();initRealmConfirm();initNavigation30();syncUnlocks();resize();center();renderTools();setView('local');update();if(introLocked()){selectTab('detail');showInfo(false)}else showInfo(false);if(s.seen){$('story').classList.add('hide');pause(false)}else pause(true);
+// Keep the simulation clock independent of rendering. A hidden tab may have
+// its timers throttled or suspended; replay the elapsed time in small steps.
+var simLast=performance.now(),lastAutoSave=simLast,simDebt=[],simBatching=false,simSuspended=false,simFailed=false,backgroundTimer=null;
+function captureSimulationTime(){
+  if(simLast===undefined||simSuspended||simFailed)return;
+  const now=performance.now(),elapsed=Math.max(0,(now-simLast)/1000);
+  simLast=now;
+  if(paused||elapsed<=0)return;
+  const tail=simDebt[simDebt.length-1];
+  if(tail&&tail.mode===speed)tail.seconds+=elapsed;
+  else simDebt.push({mode:speed,seconds:elapsed});
+}
+function clearSimulationDebt(){
+  if(simDebt)simDebt.length=0;
+  simLast=performance.now();
+}
+function advanceSimulationStep(dt){
+  const scaled=dt*buildRate(speed);
+  npcTime+=scaled;drawTime+=scaled;
+  tickPopulation();simulateProsperity(dt);construct(scaled);advanceClock(dt,speed);
+}
+function stopSimulation(error){
+  simFailed=true;simDebt.length=0;
+  if(backgroundTimer!==null){clearInterval(backgroundTimer);backgroundTimer=null}
+  console.error('Error de simulació CROWNBOUND',error);pause(true);showCrash(error);
+}
+function pumpSimulation(budget=10){
+  if(simFailed||simSuspended)return false;
+  captureSimulationTime();
+  if(!simDebt.length)return true;
+  const until=performance.now()+budget,wasPaused=paused,wasSpeed=speed;
+  let failed=null,advanced=false;
+  simBatching=document.hidden||simDebt.length>1||simDebt[0].seconds>1;
+  try{
+    paused=false;
+    do{
+      const segment=simDebt[0];speed=segment.mode;
+      const dt=Math.min(.1,segment.seconds);
+      advanceSimulationStep(dt);advanced=true;
+      segment.seconds-=dt;
+      if(segment.seconds<1e-8)simDebt.shift();
+    }while(simDebt.length&&performance.now()<until);
+  }catch(e){failed=e}
+  finally{paused=wasPaused;speed=wasSpeed;simBatching=false}
+  if(failed){stopSimulation(failed);return false}
+  if(advanced&&performance.now()-lastAutoSave>=15000){lastAutoSave=performance.now();save(false)}
+  return true;
+}
+function syncBackgroundSimulation(){
+  if(backgroundTimer!==null){clearInterval(backgroundTimer);backgroundTimer=null}
+  if(!pumpSimulation(document.hidden?50:15))return;
+  if(document.hidden){
+    save(false);
+    backgroundTimer=setInterval(()=>pumpSimulation(50),250);
+  }else{
+    dirty=true;
+  }
+}
+document.addEventListener('visibilitychange',syncBackgroundSimulation);
+window.addEventListener('pagehide',()=>{
+  pumpSimulation(50);save(false);simSuspended=true;
+  if(backgroundTimer!==null){clearInterval(backgroundTimer);backgroundTimer=null}
+});
+window.addEventListener('pageshow',()=>{
+  if(!simSuspended)return;
+  simSuspended=false;simLast=performance.now();syncBackgroundSimulation();
+});
+function loop(now){
+  if(simFailed)return;
+  const beforeDraw=drawTime;
+  if(!pumpSimulation(10))return;
+  try{
+    if(!document.hidden){
+      if(hudAccum>=.5){hudAccum=0;refreshAdvisorLive();let e=$('resources');if(e){let values=e.querySelectorAll('.res b');Object.keys(names).forEach((k,i)=>{if(values[i])values[i].textContent=Math.floor(s[k])})}}
+      soundTick();
+      if(view==='visit')drawForeignTown(drawTime);
+      else if(view==='local'){if(planning)drawPlan();else drawLocal(drawTime)}
+      else drawWorld(drawTime);
+      if(dirty)update();refreshHud();
+      if(tab==='detail'&&s.buildings[selected]?.project&&Math.floor(drawTime*2)!==Math.floor(beforeDraw*2))updateWork30();
+      if(now>toastTimer)$('toast').classList.remove('show');
+    }
+  }catch(e){stopSimulation(e);return}
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+if(document.hidden)syncBackgroundSimulation();
 </script></body></html>
