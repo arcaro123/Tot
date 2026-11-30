@@ -480,6 +480,8 @@ drawLocal=function(t){
  for(let [key,b] of Object.entries(s.buildings)){let k=+key,n=buildingSize(b);if(b.type!=='road'&&n>1&&(isBuildTool(tool)||movePlan))parcelOutline(ctx,k,n,'#786f4f55',null,.5)}
  for(let p of livingCitizens(alloc)){let [x,y,work,facing,moving,hidden]=citizenPosition(p);if(hidden||!visible(x,y))continue;actors.push({y,draw:()=>{if(selectedPerson===p.id)personRing(ctx,x,y,6);drawPerson(ctx,x,y,p.i,npcTime,work,p.role,facing,moving);if(p.role==='civilGuard'&&p.work)guardMark(ctx,x,y);personHits.push({id:p.id,x:x*cam.z+cam.x+CW/2,y:y*cam.z+cam.y+CH/2,w:Math.max(10,9*cam.z),h:22*cam.z})}})}
  let v=visibleWorld();for(let wy=v.y0;wy<=v.y1;wy++)for(let wx=v.x0;wx<=v.x1;wx++){let x=wx-worldX,y=wy-worldY,inside=valid(x,y),k=inside?ix(x,y):null,owner=inside?occ.get(k):undefined,bd=inside?s.buildings[k]:null,tr=inside?terrain[k]:naturalTerrain(wx,wy),seed=worldSeed(wx,wy);if(owner!==undefined&&owner!==k)continue;
+ if(bd?.type==='road'&&!bd.project)continue;
+ if(!bd&&!(inside&&k===caveCell)&&(tr==='water'||tr==='mountain'||tr==='forest'&&inside&&treeStock(k)<=0||tr==='grass'&&hash(wx,wy,7)<=.52||tr==='sand'&&hash(wx,wy,83)<=.6))continue;
  let [a,b]=bd?parcelCenter(k,bd):worldIso(wx,wy),z=bd?parcelScale(bd):1;if(!visible(a,b,z))continue;
  let front=bd?parcelFront(k):null,depth=bd?iso(front%W,Math.floor(front/W))[1]:b;
  actors.push({y:depth,draw:()=>{ctx.save();ctx.translate(a,b);let variant=Math.floor(hash(wx,wy,19)*3),face=bd?.face??(hash(wx,wy,77)>.5?1:-1);
@@ -551,7 +553,7 @@ function initProsperity(freshGame){s.milestones=s.milestones&&typeof s.milestone
 function landZone(k){let x=k%W,y=Math.floor(k/W);if(x>=22)return 3;if(y<9||x<8&&y<12)return 2;if(x<10||y>=22)return 1;return 0}
 function landAllowed(k){return true}
 function buyLand(i){let z=landZones[i];if(!z||s.land[i]||peak()<z.p||s.gold<z.c)return false;s.gold-=z.c;s.land[i]=true;log('Territori ampliat: '+z.n);save(false);update();return true}
-function drawLandBorders(g){if(!s.land||(!isBuildTool(tool)&&!movePlan&&tab!=='growth'))return;g.save();for(let y=0;y<H;y++)for(let x=0;x<W;x++){let k=ix(x,y);if(landAllowed(k)||terrain[k]==='water')continue;let [a,b]=iso(x,y);diamond(g,a,b,'#253b2920');for(let [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){if(!valid(x+dx,y+dy)||!landAllowed(ix(x+dx,y+dy)))continue;let p=iso(x+dx*.5-dy*.5,y+dy*.5-dx*.5),q=iso(x+dx*.5+dy*.5,y+dy*.5+dx*.5);line(g,...p,...q,'#d0bc7966',1.3)}}g.restore()}
+function drawLandBorders(g){if(!s.land||s.land.every(Boolean)||(!isBuildTool(tool)&&!movePlan&&tab!=='growth'))return;g.save();for(let y=0;y<H;y++)for(let x=0;x<W;x++){let k=ix(x,y);if(landAllowed(k)||terrain[k]==='water')continue;let [a,b]=iso(x,y);diamond(g,a,b,'#253b2920');for(let [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]]){if(!valid(x+dx,y+dy)||!landAllowed(ix(x+dx,y+dy)))continue;let p=iso(x+dx*.5-dy*.5,y+dy*.5-dx*.5),q=iso(x+dx*.5+dy*.5,y+dy*.5+dx*.5);line(g,...p,...q,'#d0bc7966',1.3)}}g.restore()}
 function grantMilestones(){if(!s.milestones)return;for(let [id,n,ok,reward] of milestonesV13){if(s.milestones[id]||!ok())continue;s.milestones[id]=true;for(let [k,v] of Object.entries(reward))s[k]+=v;log('Fita: '+n+' · '+costText(reward));toast('Fita assolida: '+n);save(false)}}
 function syncResidents(){s.residentSince=s.residentSince&&typeof s.residentSince==='object'?s.residentSince:{};for(let id of s.residents)if(!Object.hasOwn(s.residentSince,id))s.residentSince[id]=null;while(s.residents.length<s.pop){let id=s.nextResident++;s.residents.push(id);s.residentSince[id]={day:s.day,hour:dayClock/8*24};if(s.society?.civic)history29(id,'Arribada al poble')};if(s.residents.length>s.pop)s.residents.length=s.pop;if(s.homes)for(let id of Object.keys(s.homes))if(!s.residents.includes(+id))delete s.homes[id]}
 function personInfo(id){return {name:givenNames[(id-1)%givenNames.length]+' '+familyNames[Math.floor((id-1)/givenNames.length)%familyNames.length],age:s?.society?.graduates?.[id]||s?.society?.features36?.matured?.[id]?18:18+Math.floor(hash(id,17)*50),trait:traits[Math.floor(hash(id,21)*traits.length)]}}
@@ -663,7 +665,7 @@ function openAdvisorResource(res=''){if(introLocked()){guidePage='resources';$('
 function wireResources(){let e=$('resources');if(!e)return;e.querySelectorAll('.res').forEach((b,i)=>{let k=Object.keys(names)[i];b.dataset.resource47=k;b.setAttribute('role','button');b.setAttribute('tabindex','0');b.onclick=()=>openAdvisorResource(k);b.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openAdvisorResource(k)}}})}
 function renderEconomyPanel(){markTab('economy');let e=$('side'),rates=rateEstimate(),keys=[Object.hasOwn(names,resourceFocus)?resourceFocus:'gold'];e.innerHTML='<div class="heading">Balanç del poble</div><label class="small">Recurs a consultar</label><select class="wide" id="resourceSelect30">'+Object.keys(names).map(k=>'<option value="'+k+'" '+(keys[0]===k?'selected':'')+'>'+icons[k]+' '+names[k]+' · '+Math.floor(s[k])+'</option>').join('')+'</select><div class="panel small">Capacitat per recurs: '+storageCapacity()+' (excepte or). Els excedents antics es conserven.</div><p class="small">Estimació per dia de joc amb el personal actual. Les vendes i la producció varien segons existències i estació.</p>'+keys.map(k=>{let net=rates.plus[k]-rates.minus[k],help=guideResources.find(x=>x[0]===k),sources=Object.entries(defs).filter(([t,d])=>d.out?.[k]||k==='gold'&&['shop','inn','bakery','herbal','restaurant'].includes(t));return '<div class="resourceCard"><div class="line"><h3>'+icons[k]+' '+names[k]+'</h3><b>'+Math.floor(s[k])+'</b></div><div class="line"><span>Producció / ingressos</span><b class="good">+'+fmtRate(rates.plus[k])+'</b></div><div class="line"><span>Consum / vendes</span><b>−'+fmtRate(rates.minus[k])+'</b></div><div class="line"><span>Balanç diari</span><b class="'+(net>=0?'good':'bad')+'">'+(net>=0?'+':'')+fmtRate(net)+'</b></div><p>'+(help?help[2]:'')+'</p>'+sources.map(([t,d])=>'<button class="wide" data-source="'+t+'">'+(count(t)?'Veure '+d.n:'Construir '+d.n)+(isUnlocked(t)?'':' · '+requirements[t]+' hab.')+'</button>').join('')+(k!=='gold'?'<button class="wide" data-market="'+k+'">Comprar o vendre</button>':'')+'</div>'}).join('');$('resourceSelect30').onchange=ev=>{resourceFocus=ev.target.value;renderSide()};e.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{let t=b.dataset.source,k=findBuilding(t,x=>!x.ruin&&!x.project);if(k!==null)return focusStructure(k);if(!isUnlocked(t)){toast('Necessites '+requirements[t]+' habitants per construir '+defs[t].n+'.');return selectTab('growth')}adviceAction(buildingTask(t,'Construir '+defs[t].n,defs[t].desc))});e.querySelectorAll('[data-market]').forEach(b=>b.onclick=()=>{tradeResource30=b.dataset.market;if(!staffed('shop')){let k=findBuilding('shop',x=>!x.ruin&&!x.project);if(k!==null)return focusStructure(k);if(!isUnlocked('shop')){toast('Necessites 6 habitants per construir la botiga general.');return}return adviceAction(buildingTask('shop','Obre una botiga','Permet comerciar'))}setView('world')})}
 function upgradePreview(b,k){let max=b.type==='road'?2:5;if(b.level>=max)return '<div class="upgradePreview"><b>✓ Nivell màxim</b></div>';let d=defs[b.type],l=b.level,c=upgradeCost(b),locked=introLocked()||l>=maxLevel(),m=missingCost(c),benefits=[];if(b.type==='well')benefits.push(['Radi de servei',(5+l)+' → '+(6+l)+' caselles']);if(b.type==='storage')benefits.push(['Capacitat addicional','+'+180*l+' → +'+180*(l+1)]);if(d.beds)benefits.push(['Places d’habitatge',houseBeds(l)+' → '+houseBeds(l+1)]);if(d.jobs)benefits.push(['Places de treball',d.jobs*l+' → '+d.jobs*(l+1)]);for(let [r,v] of Object.entries(d.out||{}))benefits.push([names[r]+' / dia a ple rendiment',fmtRate(v*l*difficulty().production)+' → '+fmtRate(v*(l+1)*difficulty().production)]);if(d.shop)benefits.push(['Capacitat de venda','Més amb personal addicional']);if(b.type==='road')benefits.push(['Paviment','Terra → pedra']);if(!benefits.length)benefits.push(['Aspecte','Ampliació arquitectònica']);let explanation=locked?(introLocked()?'Acaba el tutorial inicial.':'Necessites '+levelPops[l]+' habitants (rècord actual: '+peak()+').'):m.length?missingText(c):'Tens els recursos. L’obra necessita constructors.';return '<div class="upgradePreview"><h3>Millora al nivell '+(l+1)+'</h3>'+benefits.map(([n,v])=>'<div class="line"><span>'+n+'</span><b>'+v+'</b></div>').join('')+'<div class="tag">Cost de la millora</div>'+costBreakdown(c)+'<p class="small '+(locked||m.length?'bad':'good')+'">'+explanation+'</p><button id="upgrade" class="primary wide" '+(locked||m.length?'disabled':'')+'>Iniciar millora</button>'+(!locked&&m.length?'<button id="upgradeHelp" class="wide" data-res="'+m[0][0]+'">Com aconseguir '+names[m[0][0]].toLowerCase()+'</button>':'')+'</div>'}
-function refreshAdvisorLive(){if(workPanel30()){updateWork30();return}if(document.activeElement?.closest?.('.civicSettings,.realmForm,#side select,#side input'))return;if(tab==='person'&&$('infoPanel')?.classList.contains('open'))renderPerson();renderLesson();if(planning&&($('quickBtn').getAttribute('aria-disabled')==='true')!==introLocked())syncPlanControls();let sig=[s.pop,...Object.keys(names).map(k=>Math.floor(s[k])),tab,nextAdvice().id].join('|');if(sig!==advisorLiveSig){advisorLiveSig=sig;if($('infoPanel')?.classList.contains('open')&&['advisor','economy','growth','detail','stats','orders','bank','tourism','security','trade','council','forecast36','goods36','employment36'].includes(tab)&&!movePlan&&!pending)renderSide();if(pending&&tab==='detail'&&$('infoPanel')?.classList.contains('open'))renderPlacement()}}
+function refreshAdvisorLive(){if(pan?.dragging)return;if(workPanel30()){updateWork30();return}if(document.activeElement?.closest?.('.civicSettings,.realmForm,#side select,#side input'))return;if(tab==='person'&&$('infoPanel')?.classList.contains('open'))renderPerson();renderLesson();if(planning&&($('quickBtn').getAttribute('aria-disabled')==='true')!==introLocked())syncPlanControls();let sig=[s.pop,...Object.keys(names).map(k=>Math.floor(s[k])),tab,nextAdvice().id].join('|');if(sig!==advisorLiveSig){advisorLiveSig=sig;if($('infoPanel')?.classList.contains('open')&&['advisor','economy','growth','detail','stats','orders','bank','tourism','security','trade','council','forecast36','goods36','employment36'].includes(tab)&&!movePlan&&!pending)renderSide();if(pending&&tab==='detail'&&$('infoPanel')?.classList.contains('open'))renderPlacement()}}
 function initAdvisor(){let b=$('advisorBtn');if(b)b.onclick=()=>introLocked()?lessonAction():selectTab('advisor');wireResources()}
 
 
@@ -853,7 +855,7 @@ const topTerrainCache=new Map();
 function overheadTerrain(season){if(topTerrainCache.has(season))return topTerrainCache.get(season);let c=document.createElement('canvas');c.width=W*32;c.height=H*32;let g=c.getContext('2d');for(let y=0;y<H;y++)for(let x=0;x<W;x++){let k=ix(x,y),tr=terrain[k],a=x*32,b=y*32;g.fillStyle=tr==='water'?'#538b96':tr==='sand'?'#b4b18a':terrainColor(x,y,season);g.fillRect(a,b,32,32);for(let j=0;j<13;j++){let u=a+hash(x,y,j+90)*32,v=b+hash(x,y,j+111)*32;g.fillStyle=tr==='water'?'#b0d9ce38':j%2?'#d9dd9638':'#405b3040';g.fillRect(u,v,tr==='water'?5:2,1)}if(elevation(x,y)>4&&tr!=='water'){g.fillStyle='rgba(65,77,60,'+(elevation(x,y)/100)+')';g.fillRect(a,b,32,32)}}topTerrainCache.set(season,c);return c}
 function overheadNature(g,k,tr,season){let x=k%W*32+16,y=Math.floor(k/W)*32+16;if(tr==='forest'){detailedCanopy(g,x,y,k,season,hash(k,53)>.5,true)}else if(tr==='stone'||tr==='ore'){for(let j=0;j<4;j++){let a=x+(hash(k,j,51)-.5)*22,b=y+(hash(k,j,52)-.5)*22;poly(g,[[a-4,b],[a-2,b-5],[a+4,b-3],[a+5,b+3],[a,b+4]],tr==='ore'?'#8da3a3':'#b0b1a0');poly(g,[[a-4,b],[a-2,b-5],[a+4,b-3],[a,b]],'#d1d2bd');}}}
 function drawPlan(){personHits=[];let {u,x,y}=planGeom(),ratio=u/32,season=Math.floor((s.day-1)/15)%4,occ=footprintMap(),editing=!zenith||isBuildTool(tool)||!!movePlan;ctx.fillStyle=terrainColor(-20,-20,season);ctx.fillRect(0,0,CW,CH);ctx.save();ctx.translate(x,y);ctx.scale(ratio,ratio);
- let i0=Math.floor(-x/u)-1,i1=Math.ceil((CW-x)/u)+1,j0=Math.floor(-y/u)-1,j1=Math.ceil((CH-y)/u)+1;for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){let inside=valid(i,j),k=inside?ix(i,j):null,wx=i+worldX,wy=j+worldY,tr=inside?terrain[k]:naturalTerrain(wx,wy),a=i*32,b=j*32;drawTopCell(ctx,a,b,wx,wy,tr,season);if(!inside||!occ.has(k)){if(inside&&k===caveCell){ctx.save();ctx.translate(a+16,b+16);ctx.scale(.45,.45);grotto(ctx,drawTime);ctx.restore()}else if(tr==='forest'){if(!inside||treeStock(k)>0)topTree(ctx,a+16,b+16,worldSeed(wx,wy),season)}else if(tr==='stone'||tr==='ore'){for(let z=0;z<3;z++){let u=a+hash(wx,wy,z+80)*22+5,v=b+hash(wx,wy,z+90)*22+5;poly(ctx,[[u-3,v],[u-1,v-4],[u+4,v-1],[u+3,v+3]],tr==='ore'?'#8ca2a0':'#acb19e')}}}if(editing&&tr!=='mountain'&&tr!=='water'){ctx.strokeStyle='#dfebbc55';ctx.lineWidth=.6;ctx.strokeRect(a,b,32,32)}}
+ let i0=Math.floor(-x/u)-1,i1=Math.ceil((CW-x)/u)+1,j0=Math.floor(-y/u)-1,j1=Math.ceil((CH-y)/u)+1;topTerrainView48(ctx,i0,i1,j0,j1,season);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){let inside=valid(i,j),k=inside?ix(i,j):null,wx=i+worldX,wy=j+worldY,tr=inside?terrain[k]:naturalTerrain(wx,wy),a=i*32,b=j*32;if(!inside||!occ.has(k)){if(inside&&k===caveCell){ctx.save();ctx.translate(a+16,b+16);ctx.scale(.45,.45);grotto(ctx,drawTime);ctx.restore()}else if(tr==='forest'){if(!inside||treeStock(k)>0)topTree(ctx,a+16,b+16,worldSeed(wx,wy),season)}else if(tr==='stone'||tr==='ore'){for(let z=0;z<3;z++){let u=a+hash(wx,wy,z+80)*22+5,v=b+hash(wx,wy,z+90)*22+5;poly(ctx,[[u-3,v],[u-1,v-4],[u+4,v-1],[u+3,v+3]],tr==='ore'?'#8ca2a0':'#acb19e')}}}if(editing&&tr!=='mountain'&&tr!=='water'){ctx.strokeStyle='#dfebbc55';ctx.lineWidth=.6;ctx.strokeRect(a,b,32,32)}}
  for(let [key,b] of Object.entries(s.buildings)){let k=+key,n=buildingSize(b),a=(k%W+n/2)*32,c=(Math.floor(k/W)+n/2)*32;if(a<(-x/u-3)*32||a>((CW-x)/u+3)*32||c<(-y/u-3)*32||c>((CH-y)/u+3)*32)continue;ctx.save();ctx.translate(a,c);if(b.type==='road'&&!b.project){drawRoadTile38(ctx,k,b,true,season)}else if(b.project){let f=b.project.work/b.project.total;if(f===0){if(b.project.kind!=='new')drawGroundModel(ctx,b,npcTime,season,true,k);ctx.strokeStyle='#d9c899';ctx.strokeRect(-n*16+.6,-n*16+.6,n*32-1.2,n*32-1.2)}else if(f>=.6)drawGroundModel(ctx,{...b,ruin:false},npcTime,season,true,k);else{ctx.fillStyle='#b5a181';ctx.fillRect(-n*15.76,-n*15.76,n*31.52,n*31.52);ctx.strokeStyle='#d9c9a0';ctx.strokeRect(-n*14.4,-n*14.4,n*28.8,n*28.8)}rect(ctx,-10,0,20,3,'#473e32');rect(ctx,-10,0,20*f,3,'#e7c782')}else drawGroundModel(ctx,b,npcTime,season,true,k);ctx.restore();if(!zenith&&b.type!=='road'&&u>=17){ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff0cb';ctx.fillText(defs[b.type].n,a,c+n*15-2,n*31)}}
  for(let p of livingCitizens(allocate())){let [a,b,work,facing,moving,hidden]=citizenPosition(p);if(hidden)continue;let m=dailyMotion.get(p.id);if(!m)continue;let px=(m.wx+.5)*32,py=(m.wy+.5)*32;if(selectedPerson===p.id)personRing(ctx,px,py,5);personHits.push({id:p.id,x:x+px*ratio,y:y+py*ratio,w:Math.max(7,5*ratio),h:Math.max(6,5*ratio)});ctx.fillStyle='#26392d88';ctx.beginPath();ctx.ellipse(px+1,py+1,3,2,0,0,7);ctx.fill();ctx.fillStyle=work?'#a98c60':'#697f96';ctx.beginPath();ctx.arc(px,py,2.5,0,7);ctx.fill();ctx.fillStyle='#dcc3a0';ctx.beginPath();ctx.arc(px,py,1.2,0,7);ctx.fill()}
  for(let q of visitorPositions()){let px=(q.wx+.5)*32,py=(q.wy+.5)*32;if(selectedPerson===-q.v.id)personRing(ctx,px,py,5);ctx.fillStyle=['#d2b56e','#9cb7d2','#b4c993'][q.v.kingdom];ctx.beginPath();ctx.arc(px,py,3,0,Math.PI*2);ctx.fill();personHits.push({id:-q.v.id,x:x+px*ratio,y:y+py*ratio,w:Math.max(7,5*ratio),h:Math.max(6,5*ratio)})}
@@ -944,7 +946,13 @@ function oldCell(x,y){return ix(x-worldX,y-worldY)}
 function worldHeight(x,y){if(x<0||y<0||x>=32||y>=28)return 0;let d=Math.abs(x-(24+2*Math.sin(y*.31))),bank=clamp((d-2)/2,0,1),a=Math.max(0,1-Math.hypot((x-3)/7,(y-6)/8)),b=Math.max(0,1-Math.hypot((x-30)/5,(y-4)/8)),c=Math.max(0,1-Math.hypot((x-4)/7,(y-25)/5));return Math.max(a*19,b*17,c*12)*bank}
 function worldIso(x,y){return [(x-y)*16,(x+y)*slope-worldHeight(x,y)]}
 function forestNoise(x,y){let a=x/7,b=y/7,i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j;u=u*u*(3-2*u);v=v*v*(3-2*v);let p=hash(i,j,281)*(1-u)+hash(i+1,j,281)*u,q=hash(i,j+1,281)*(1-u)+hash(i+1,j+1,281)*u;return p*(1-v)+q*v}
-function naturalTerrain(x,y){let d=Math.abs(x-(24+2*Math.sin(y*.31)));if(d<1.35)return 'water';if(d<2.05)return 'sand';if(x>=0&&x<32&&y>=0&&y<28){if(x>25&&y<10&&hash(x,y)>.19)return 'ore';if(x<7&&y<12&&hash(x,y)>.27)return 'stone';if(((x<9&&y>12)||(x>26&&y>15)||(y<5&&x<20))&&hash(x,y,3)>.38)return 'forest';if(((x<10&&y>19)||(y<7&&x>=8&&x<20)||(x>27&&y>12)||(y>=25&&x<21))&&hash(x,y,47)>.48)return 'forest';return 'grass'}if(ridgeHeight(x,y)>12)return 'mountain';let f=forestNoise(x,y);if(f>.53&&hash(x,y,282)<clamp((f-.48)*5,.25,.96))return 'forest';if(f<.23&&hash(x,y,287)>.47)return hash(Math.floor(x/8),Math.floor(y/8),288)>.72?'ore':'stone';return 'grass'}
+function naturalTerrainRaw48(x,y){let d=Math.abs(x-(24+2*Math.sin(y*.31)));if(d<1.35)return 'water';if(d<2.05)return 'sand';if(x>=0&&x<32&&y>=0&&y<28){if(x>25&&y<10&&hash(x,y)>.19)return 'ore';if(x<7&&y<12&&hash(x,y)>.27)return 'stone';if(((x<9&&y>12)||(x>26&&y>15)||(y<5&&x<20))&&hash(x,y,3)>.38)return 'forest';if(((x<10&&y>19)||(y<7&&x>=8&&x<20)||(x>27&&y>12)||(y>=25&&x<21))&&hash(x,y,47)>.48)return 'forest';return 'grass'}if(ridgeHeight(x,y)>12)return 'mountain';let f=forestNoise(x,y);if(f>.53&&hash(x,y,282)<clamp((f-.48)*5,.25,.96))return 'forest';if(f<.23&&hash(x,y,287)>.47)return hash(Math.floor(x/8),Math.floor(y/8),288)>.72?'ore':'stone';return 'grass'}
+function naturalTerrain(x,y){
+ if(!Number.isInteger(x)||!Number.isInteger(y))return naturalTerrainRaw48(x,y);
+ const key=x+':'+y,cache=naturalTerrain.cache48||(naturalTerrain.cache48=new Map());
+ if(cache.has(key))return cache.get(key);
+ const value=naturalTerrainRaw48(x,y);if(cache.size>=24000)cache.clear();cache.set(key,value);return value;
+}
 function configureWorld(x,y,w,h){W=w;H=h;worldX=x;worldY=y;terrain.length=0;for(let j=0;j<H;j++)for(let i=0;i<W;i++)terrain.push(naturalTerrain(i+worldX,j+worldY));caveCell=oldCell(5,7);routeCache.clear();forestMemo.clear();livingCache.sig='';gridLayer.canvas=null;roadsCache.sig='';groundLayers.clear();topTerrainCache.clear()}
 function ensureWorldCell(i,j,n=1){if(!Number.isInteger(i)||!Number.isInteger(j))return null;if(i>=0&&j>=0&&i+n<=W&&j+n<=H)return ix(i,j);let wx=i+worldX,wy=j+worldY,ox=worldX,oy=worldY,ow=W,oh=H,nx=Math.min(ox,Math.floor(wx/16)*16),ny=Math.min(oy,Math.floor(wy/16)*16),right=Math.max(ox+ow,Math.ceil((wx+n)/16)*16),bottom=Math.max(oy+oh,Math.ceil((wy+n)/16)*16),nw=right-nx,nh=bottom-ny;if(nw>160||nh>160){toast('Has arribat al límit tècnic del mapa (160 × 160).');return null}
  let rekey=k=>k==null?null:(Number(k)%ow+ox-nx)+(Math.floor(Number(k)/ow)+oy-ny)*nw,remap=o=>Object.fromEntries(Object.entries(o||{}).map(([k,v])=>[rekey(+k),v]));
@@ -954,7 +962,24 @@ function ensureWorldCell(i,j,n=1){if(!Number.isInteger(i)||!Number.isInteger(j))
  configureWorld(nx,ny,nw,nh);restoreForest36();sitePresence={work:{},build:{},forest:{}};s.world={x:nx,y:ny,w:nw,h:nh};save(false);dirty=true;return oldCell(wx,wy)}
 function visibleWorld(){let l=(-CW/2-cam.x)/cam.z,r=l+CW/cam.z,t=(-CH/2-cam.y)/cam.z-70,b=t+CH/cam.z+190,p=[[l,t],[l,b],[r,t],[r,b]].map(([a,c])=>[(a/16+c/slope)/2,(c/slope-a/16)/2]);return {x0:Math.floor(Math.min(...p.map(q=>q[0])))-3,x1:Math.ceil(Math.max(...p.map(q=>q[0])))+3,y0:Math.floor(Math.min(...p.map(q=>q[1])))-3,y1:Math.ceil(Math.max(...p.map(q=>q[1])))+3}}
 function landChunk(x,y,season){let key=[x,y,season].join(':'),c=landChunks.get(key);if(c)return c;c=document.createElement('canvas');c.width=372;c.height=370;let q=c.getContext('2d'),[a,b]=worldIso(x,y);q.translate(186-a,50-b);for(let sum=0;sum<19;sum++)for(let j=Math.max(0,sum-9);j<=Math.min(9,sum);j++){let i=sum-j,wx=x+i,wy=y+j,pts=[worldIso(wx-.5,wy-.5),worldIso(wx+.5,wy-.5),worldIso(wx+.5,wy+.5),worldIso(wx-.5,wy+.5)],color=terrainColor(wx,wy,season);q.fillStyle=color;q.strokeStyle=color;q.lineWidth=1.4;q.beginPath();pts.forEach(([u,v],i)=>i?q.lineTo(u,v):q.moveTo(u,v));q.closePath();q.fill();q.stroke();for(let z=0;z<16;z++){let [u,v]=worldIso(wx+hash(wx,wy,40+z*2)-.5,wy+hash(wx,wy,41+z*2)-.5);let f=hash(wx,wy,100+z);rect(q,u,v,1+f*2,1+f*.4,f>.5?'#d4d7824a':'#435d3048')}}if(landChunks.size>=120)landChunks.delete(landChunks.keys().next().value);landChunks.set(key,c);return c}
-function drawTopCell(g,a,b,x,y,tr,season){let h=ridgeHeight(x,y);g.fillStyle=tr==='water'?'#538b96':tr==='sand'?'#b4b18a':tr==='mountain'?(h>70?'#a0a69b':h>40?'#879080':'#7a945e'):terrainColor(x,y,season);g.fillRect(a,b,32,32);for(let z=0;z<8;z++)rect(g,a+hash(x,y,z+90)*32,b+hash(x,y,z+100)*32,2,1,z%2?'#d9dd9638':'#405b3040');if(tr==='mountain'){g.strokeStyle='#4c615788';g.lineWidth=1.5;if(ridgeHeight(x+1,y)<h-3){g.beginPath();g.moveTo(a+31,b);g.lineTo(a+31,b+32);g.stroke()}if(ridgeHeight(x,y+1)<h-3){g.beginPath();g.moveTo(a,b+31);g.lineTo(a+32,b+31);g.stroke()}}}
+function drawTopCellRaw48(g,a,b,x,y,tr,season){let h=ridgeHeight(x,y);g.fillStyle=tr==='water'?'#538b96':tr==='sand'?'#b4b18a':tr==='mountain'?(h>70?'#a0a69b':h>40?'#879080':'#7a945e'):terrainColor(x,y,season);g.fillRect(a,b,32,32);for(let z=0;z<8;z++)rect(g,a+hash(x,y,z+90)*32,b+hash(x,y,z+100)*32,2,1,z%2?'#d9dd9638':'#405b3040');if(tr==='mountain'){g.strokeStyle='#4c615788';g.lineWidth=1.5;if(ridgeHeight(x+1,y)<h-3){g.beginPath();g.moveTo(a+31,b);g.lineTo(a+31,b+32);g.stroke()}if(ridgeHeight(x,y+1)<h-3){g.beginPath();g.moveTo(a,b+31);g.lineTo(a+32,b+31);g.stroke()}}}
+/* Texture chunks are immutable and can be reused when panning. A bounded cache
+   keeps memory predictable even when the map is expanded. */
+function topChunk48(x,y,season){
+ const cache=topChunk48.cache||(topChunk48.cache=new Map()),key=x+':'+y+':'+season;
+ let c=cache.get(key);if(c){cache.delete(key);cache.set(key,c);return c;}
+ c=document.createElement('canvas');c.width=c.height=256;let g=c.getContext('2d');
+ for(let j=0;j<8;j++)for(let i=0;i<8;i++)drawTopCellRaw48(g,i*32,j*32,x+i,y+j,naturalTerrain(x+i,y+j),season);
+ if(cache.size>=96)cache.delete(cache.keys().next().value);cache.set(key,c);return c;
+}
+function drawTopCell(g,a,b,x,y,tr,season){
+ // Foreign towns may have a different terrain layout; preserve their original renderer.
+ drawTopCellRaw48(g,a,b,x,y,tr,season);
+}
+function topTerrainView48(g,i0,i1,j0,j1,season){
+ let x0=Math.floor((i0+worldX)/8)*8,y0=Math.floor((j0+worldY)/8)*8;
+ for(let y=y0;y<=j1+worldY;y+=8)for(let x=x0;x<=i1+worldX;x+=8)g.drawImage(topChunk48(x,y,season),(x-worldX)*32,(y-worldY)*32);
+}
 function topTree(g,x,y,seed,season){let n=seed%40,key=season+':'+n,c=topTrees.get(key);if(!c){c=document.createElement('canvas');c.width=40;c.height=40;detailedCanopy(c.getContext('2d'),20,20,n,season,n%2===0,true);topTrees.set(key,c)}g.drawImage(c,x-20,y-20)}
 
 
@@ -1511,7 +1536,7 @@ C.addEventListener('pointerdown',e=>{
  pan={id:e.pointerId,x,y,cx:camera.x,cy:camera.y,mode,dragging:e.button!==0||e.shiftKey,click:e.button===0&&!e.shiftKey};
  C.setPointerCapture(e.pointerId);
 });
-C.addEventListener('pointermove',e=>{let [x,y]=pointer(e);if(dragMove33(e,x,y))return;if(view==='visit')return;if(view==='world'){worldHover=nearestNode(x,y,32);return}if(planning){planHover=planCell(x,y);return}let [a,b]=cellAt(x,y);hover=valid(a,b)?ix(a,b):null});
+C.addEventListener('pointermove',e=>{let [x,y]=pointer(e);if(dragMove33(e,x,y))return;if(view==='visit')return;if(view==='world'){worldHover=nearestNode(x,y,32);return}if(!isBuildTool(tool)&&!movePlan){hover=null;planHover=null;return}if(planning){planHover=planCell(x,y);return}let [a,b]=cellAt(x,y);hover=valid(a,b)?ix(a,b):null});
 C.addEventListener('pointerup',e=>{if(!pan||pan.id!==e.pointerId)return;let [x,y]=pointer(e);dragMove33(e,x,y);let p=pan;pan=null;C.style.cursor='';if(p.click&&!p.dragging)mapClick33(e,x,y)});
 C.addEventListener('pointercancel',e=>{if(pan?.id===e.pointerId){pan=null;C.style.cursor=''}});
 C.addEventListener('lostpointercapture',e=>{if(pan?.id===e.pointerId){pan=null;C.style.cursor=''}});
@@ -1543,10 +1568,12 @@ function stopSimulation(error){
   if(backgroundTimer!==null){clearInterval(backgroundTimer);backgroundTimer=null}
   console.error('Error de simulació KINGDOM LEGACY',error);pause(true);showCrash(error);
 }
-function pumpSimulation(budget=10){
+function pumpSimulation(budget=10,frame=false){
   if(simFailed||simSuspended)return false;
   captureSimulationTime();
   if(!simDebt.length)return true;
+  // Coalesce small frame intervals into 20 Hz simulation ticks; retain all elapsed time.
+  if(frame&&simDebt.length===1&&simDebt[0].seconds<.05)return true;
   const until=performance.now()+budget,wasPaused=paused,wasSpeed=speed;
   let failed=null,advanced=false;
   simBatching=document.hidden||simDebt.length>1||simDebt[0].seconds>1;
@@ -1584,20 +1611,32 @@ window.addEventListener('pageshow',()=>{
   if(!simSuspended)return;
   simSuspended=false;simLast=performance.now();syncBackgroundSimulation();
 });
+let lastPaint48=-Infinity,lastUi48=-Infinity,paintKey48='';
 function loop(now){
   if(simFailed)return;
   const beforeDraw=drawTime;
-  if(!pumpSimulation(10))return;
+  if(!pumpSimulation(pan?.dragging?4:8,true))return;
   try{
     if(!document.hidden){
       if(hudAccum>=.5){hudAccum=0;refreshAdvisorLive();let e=$('resources');if(e){let values=e.querySelectorAll('.res b');Object.keys(names).forEach((k,i)=>{if(values[i])values[i].textContent=Math.floor(s[k])})}}
       soundTick();
-      if(view==='visit')drawForeignTown(drawTime);
-      else if(view==='local'){if(planning){if(zenith)drawPlan();else drawUrban43()}else drawLocal(drawTime)}
-      else drawWorld(drawTime);
-      drawTutorial47();
-      if(dirty)update();refreshHud();
-      if(tab==='detail'&&s.buildings[selected]?.project&&Math.floor(drawTime*2)!==Math.floor(beforeDraw*2))updateWork30();
+      const modal=!$('story').classList.contains('hide')||!$('guideModal').classList.contains('hide');
+      const c=view==='visit'?foreignCamera:view==='world'?atlasPan33:planning?{x:planX,y:planY,z:planZoom}:cam;
+      const key=[view,planning,zenith,c.x,c.y,c.z,CW,CH,selected,selectedPerson,clickedParcel33?.join(','),tool,hover,planHover,worldHover,pending?.k,pending?.rot,movePlan?.target,movePlan?.rot,batch.length,tab,paused,tutorialIndex46(),foreignId,foreignTop,modal].join('|');
+      // Keep input-responsive painting; do not redraw an unchanged paused map 60 times a second.
+      if(!modal&&(dirty||key!==paintKey48||!paused&&now-lastPaint48>=30||paused&&now-lastPaint48>=250)){
+        if(view==='visit')drawForeignTown(drawTime);
+        else if(view==='local'){if(planning){if(zenith)drawPlan();else drawUrban43()}else drawLocal(drawTime)}
+        else drawWorld(drawTime);
+        drawTutorial47();lastPaint48=now;paintKey48=key;
+      }else if(modal)paintKey48='';
+      // DOM updates are decoupled from canvas animation and deferred during camera drags.
+      if(now-lastUi48>=100||dirty&&!pan?.dragging){
+        if(dirty&&!pan?.dragging)update();
+        refreshHud();
+        if(tab==='detail'&&s.buildings[selected]?.project&&!pan?.dragging&&now-lastUi48>=100)updateWork30();
+        lastUi48=now;
+      }
       if(now>toastTimer)$('toast').classList.remove('show');
     }
   }catch(e){stopSimulation(e);return}
