@@ -4,8 +4,8 @@ let notices42=[],noticeOpen42=false;
 function esc42(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function recordNotice42(t){let msg=String(t);if(notices42[0]?.text===msg&&notices42[0]?.day===s.day)return;notices42.unshift({text:msg,day:s.day});notices42=notices42.slice(0,25);if(noticeOpen42)renderNotices42();}
 function renderNotices42(){let e=$('noticeList42');if(e)e.innerHTML=notices42.length?notices42.map(n=>'<article><small>Dia '+n.day+'</small><div>'+esc42(n.text)+'</div></article>').join(''):'<p class="small">Encara no hi ha avisos.</p>';}
-function refreshUI42(){let b=$('council42'),z=$('zoomValue42');if(b){let n=state34().events.length,v='Consell'+(n?' · '+n:'');if(b.textContent!==v)b.textContent=v;b.classList.toggle('pending42',n>0);}if(z){let v=view==='world'?'Atles':Math.round((view==='visit'?foreignCamera.z:planning?planZoom:cam.z)*100)+'%';if(z.textContent!==v)z.textContent=v;}}
-function initUI42(){
+function refreshUI42(){refreshNav44();let b=$('council42'),z=$('zoomValue42');if(b){let n=state34().events.length,v='Consell'+(n?' · '+n:'');if(b.textContent!==v)b.textContent=v;b.classList.toggle('pending42',n>0);}if(z){let v=view==='world'?'Atles':Math.round((view==='visit'?foreignCamera.z:planning?planZoom:cam.z)*100)+'%';if(z.textContent!==v)z.textContent=v;}}
+function initUI42(){initNav44();
  $('council42').onclick=()=>selectTab('council');
  $('notice42').onclick=()=>{noticeOpen42=!noticeOpen42;$('notices42').hidden=!noticeOpen42;$('notice42').setAttribute('aria-expanded',String(noticeOpen42));if(noticeOpen42)renderNotices42();};
  $('closeNotices42').onclick=()=>{noticeOpen42=false;$('notices42').hidden=true;$('notice42').setAttribute('aria-expanded','false');};
@@ -21,3 +21,26 @@ function economicChart42(k){
 }
 function buildingBrief42(){if(tab!=='detail'||selected===null||pending||movePlan)return '';let b=s.buildings[selected];if(!b)return '';let d=defs[b.type];if(!d)return '';let role=b.ruin?'Ruïna · necessita restauració':b.project?'Obra en curs':'Edifici operatiu',flow=x=>Object.entries(x||{}).map(([k,n])=>esc42(names[k]||k)+' '+n).join(' · ')||'—';return '<section class="panel brief42"><div class="tag">'+role+'</div><h3>'+esc42(d.n)+' · nivell '+(b.level||1)+'</h3><p>'+esc42(d.desc)+'</p><div class="line small"><span>Parcel·la</span><b>'+sizeLabel(buildingSize(b))+'</b></div>'+(d.jobs?'<div class="line small"><span>Personal base</span><b>'+d.jobs+'</b></div>':'')+(d.input?'<p class="small">Consum base/dia: '+flow(d.input)+'</p>':'')+(d.out?'<p class="small">Producció base/dia: '+flow(d.out)+'</p>':'')+'<p class="small">Cost base: '+flow(d.cost)+'</p></section>';}
 function enrichSide42(){let e=$('side');if(!e)return;if(tab==='economy'){let k=Object.hasOwn(names,resourceFocus)?resourceFocus:'gold',q=$('resourceSelect30');if(q)q.insertAdjacentHTML('afterend',economicChart42(k));}else if(tab==='detail'){let h=buildingBrief42();if(h)e.insertAdjacentHTML('afterbegin',h);}}
+
+/* Original buttons retain their IDs and handlers; dropdowns only control presentation. */
+function initNav44(){
+ const root=$('nav44');if(!root)return;
+ const groups=[...root.querySelectorAll('.navGroup44')];
+ const close=()=>{for(const group of groups){group.querySelector('.navTrigger44').setAttribute('aria-expanded','false');group.querySelector('.navPanel44').hidden=true;}};
+ for(const group of groups){
+  const trigger=group.querySelector('.navTrigger44'),panel=group.querySelector('.navPanel44');
+  trigger.addEventListener('click',()=>{let open=panel.hidden;close();if(open){root.style.setProperty('--navTop44',Math.round(root.getBoundingClientRect().bottom+8)+'px');panel.hidden=false;trigger.setAttribute('aria-expanded','true');}});
+  panel.addEventListener('click',ev=>{if(ev.target.closest('button'))close();});
+ }
+ document.addEventListener('pointerdown',ev=>{if(!root.contains(ev.target))close();});
+ window.addEventListener('keydown',ev=>{if(ev.key!=='Escape')return;let open=groups.find(g=>!g.querySelector('.navPanel44').hidden);if(open){ev.preventDefault();ev.stopImmediatePropagation();close();open.querySelector('.navTrigger44').focus();}},true);
+}
+function refreshNav44(){
+ let root=$('nav44');if(!root)return;
+ let n=state34().events.length,b=$('navCouncilCount44');if(b){let v=String(n);if(b.textContent!==v)b.textContent=v;b.hidden=!n;}
+ let v=view==='world'?'Món':view==='visit'?'Visita':planning?(zenith?'Zenital':'Urbanisme'):'Isomètrica';
+ let label=$('navTrigger-vista')?.querySelector('.navName44');if(label&&label.textContent!==v)label.textContent=v;
+ $('navTrigger-vista')?.classList.toggle('current44',true);
+ $('navTrigger-poble')?.classList.toggle('current44',!!(planning&&!zenith||$('townPanel')?.classList.contains('open')||document.querySelector('.layout')?.classList.contains('build-open')));
+ $('navTrigger-govern')?.classList.toggle('current44',!!$('infoPanel')?.classList.contains('open')||noticeOpen42);
+}
