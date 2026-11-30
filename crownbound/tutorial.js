@@ -51,7 +51,7 @@ function advanceTutorial47(){
 function clearTutorialMark47(){if(tutorialMark47){tutorialMark47.classList.remove('tutorialTarget47');tutorialMark47=null;}}
 function tutorialMenuTarget47(group,id){let p=$('navPanel-'+group);return p&&!p.hidden?$(id):$('navTrigger-'+group);}
 function tutorialSuggested47(){if(tutorialSite47!=null&&valid(tutorialSite47%W,Math.floor(tutorialSite47/W))&&!placementIssue(tutorialSite47,'house'))return tutorialSite47;tutorialSite47=freeCell(15,14,'house');return tutorialSite47;}
-function tutorialMapKey47(i){if(i===0)return findBuilding('hall');if(i===3&&tool==='house')return tutorialSuggested47();if(i===5&&selected!==tutorialHouseKey47())return tutorialHouseKey47();return null;}
+function tutorialMapKey47(i){if(i===0)return findBuilding('hall');if(i===3&&tool==='house')return tutorialSuggested47();if(i===5&&(selected!==tutorialHouseKey47()||tab!=='detail'||!$('infoPanel').classList.contains('open')))return tutorialHouseKey47();return null;}
 function tutorialCenter47(){let k=tutorialMapKey47(tutorialIndex46());if(k==null)return;let n=tutorialIndex46()===3?defaultSize('house'):buildingSize(s.buildings[k]||{type:'house'});if(planning){let g=planGeom();planX+=CW/2-(g.x+(k%W+n/2)*g.u);planY+=CH/2-(g.y+(Math.floor(k/W)+n/2)*g.u);}else{let [x,y]=worldIso(k%W+worldX+(n-1)/2,Math.floor(k/W)+worldY+(n-1)/2);cam.x=-x*cam.z;cam.y=-y*cam.z;}}
 function tutorialTarget47(i){
  let k=tutorialHouseKey47(),b=k==null?null:s.buildings[k];
@@ -61,7 +61,7 @@ function tutorialTarget47(i){
   return $('toolbar').querySelector('[data-build-type="house"]')||$('toolbar').querySelector('[data-category47="homes"]');
  }
  if(i===4)return $('confirmPlacement');
- if(i===5&&selected===k&&b?.project){if(b.project.want<1){if(crewLimit32(k)<1)return $('yard30');return $('moreBuilder');}return $('confirmCrew');}
+ if(i===5&&selected===k&&tab==='detail'&&$('infoPanel').classList.contains('open')&&b?.project){if(b.project.want<1){if(crewLimit32(k)<1)return $('yard30');return $('moreBuilder');}return $('confirmCrew');}
  if(i===6)return $('pause');
  if(i===7)return tutorialMenuTarget47('govern','council42');
  if(i===8)return tutorialMenuTarget47('sistema','guideBtn');
@@ -70,7 +70,7 @@ function tutorialTarget47(i){
 }
 function tutorialInstruction47(i){
  if(i===3&&tool!=='house')return 'Torna a obrir Construcció i selecciona Casa; després clica una parcel·la.';
- if(i===5){let k=tutorialHouseKey47(),b=k==null?null:s.buildings[k];if(selected!==k||tab!=='detail')return 'Clica l’obra de la casa marcada al mapa per obrir el seu equip.';if(b?.project&&b.project.want<1&&crewLimit32(k)<1)return 'No hi ha obrers disponibles. Obre la constructora, assigna-hi personal lliure o allibera obrers d’una altra obra; torna a seleccionar la casa.';if(b?.project?.want>=1)return 'Ara prem Confirmar equip perquè l’assignació sigui efectiva.';}
+ if(i===5){let k=tutorialHouseKey47(),b=k==null?null:s.buildings[k];if(selected!==k||tab!=='detail'||!$('infoPanel').classList.contains('open'))return 'Clica l’obra de la casa marcada al mapa per obrir el seu equip.';if(b?.project&&b.project.want<1&&crewLimit32(k)<1)return 'No hi ha obrers disponibles. Obre la constructora, assigna-hi personal lliure o allibera obrers d’una altra obra; torna a seleccionar la casa.';if(b?.project?.want>=1)return 'Ara prem Confirmar equip perquè l’assignació sigui efectiva.';}
  return tutorialSteps46[i][2];
 }
 function syncTutorial46(){
