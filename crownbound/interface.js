@@ -4,8 +4,8 @@ let notices42=[],noticeOpen42=false;
 function esc42(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function recordNotice42(t){let msg=String(t);if(notices42[0]?.text===msg&&notices42[0]?.day===s.day)return;notices42.unshift({text:msg,day:s.day});notices42=notices42.slice(0,25);if(noticeOpen42)renderNotices42();}
 function renderNotices42(){let e=$('noticeList42');if(e)e.innerHTML=notices42.length?notices42.map(n=>'<article><small>Dia '+n.day+'</small><div>'+esc42(n.text)+'</div></article>').join(''):'<p class="small">Encara no hi ha avisos.</p>';}
-function refreshUI42(){refreshNav44();let b=$('council42'),z=$('zoomValue42');if(b){let n=state34().events.length,v='Consell'+(n?' · '+n:'');if(b.textContent!==v)b.textContent=v;b.classList.toggle('pending42',n>0);}if(z){let v=view==='world'?'Atles':Math.round((view==='visit'?foreignCamera.z:planning?planZoom:cam.z)*100)+'%';if(z.textContent!==v)z.textContent=v;}}
-function initUI42(){initNav44();
+function refreshUI42(){syncTutorial46();refreshNav44();let b=$('council42'),z=$('zoomValue42');if(b){let n=state34().events.length,v='Consell'+(n?' · '+n:'');if(b.textContent!==v)b.textContent=v;b.classList.toggle('pending42',n>0);}if(z){let v=view==='world'?'Atles':Math.round((view==='visit'?foreignCamera.z:planning?planZoom:cam.z)*100)+'%';if(z.textContent!==v)z.textContent=v;}}
+function initUI42(){initNav44();initTutorial46();
  $('council42').onclick=()=>selectTab('council');
  $('notice42').onclick=()=>{noticeOpen42=!noticeOpen42;$('notices42').hidden=!noticeOpen42;$('notice42').setAttribute('aria-expanded',String(noticeOpen42));if(noticeOpen42)renderNotices42();};
  $('closeNotices42').onclick=()=>{noticeOpen42=false;$('notices42').hidden=true;$('notice42').setAttribute('aria-expanded','false');};
