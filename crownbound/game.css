@@ -64,3 +64,8 @@ button,select{border-color:#6e786a;background:linear-gradient(#38463d,#29372f);b
 .nav44 .navGroup44:last-child .navPanel44{left:auto;right:0}
 @media(max-width:600px){.nav44.viewtabs{left:6px;top:6px;max-width:calc(100% - 12px);gap:3px;padding:3px}.nav44 .navTrigger44{padding:6px 7px;gap:4px;font-size:13px;min-height:34px}.nav44 .navIcon44{font-size:14px}.nav44 .navChevron44{display:none}.nav44 .navPanel44{width:min(218px,calc(100vw - 18px));position:fixed;top:var(--navTop44,110px);left:8px!important;right:auto!important}.nav44 .navCount44{padding:1px 3px;min-width:13px}.nav44 .navAction44 button{min-height:30px}}
 @media(max-width:340px){.nav44 .navIcon44{display:none}.nav44 .navTrigger44{padding:6px 7px}}
+
+/* Main menu and manual are modal screens above the entire in-game HUD. */
+#story{z-index:40}
+#guideModal{z-index:41}
+body:has(#story:not(.hide)) #nav44,body:has(#guideModal:not(.hide)) #nav44{visibility:hidden;pointer-events:none}
