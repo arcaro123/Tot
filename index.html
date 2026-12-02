@@ -552,7 +552,7 @@
     
       <!-- SHANGRI-LA FRONTIER -->
       <li>
-        <a id="shangri-frontier-card" class="card shangri" aria-label="Shangri-La Frontier">
+        <a id="shangri-frontier-card" class="card shangri" href="https://arcaro123.github.io/Shangri-la-Frontier/" target="_blank" rel="noopener" aria-label="Jugar a Shangri-La Frontier en una pestanya nova">
           <div class="cover">
             <div class="art"></div>
             <span class="name">Shangri-La Frontier</span>
@@ -573,18 +573,7 @@
   </footer>
 
 
-<script>
-  (async () => {
-    try {
-      const result = await fetch("shangri-la-frontier/ready.txt", {cache:"no-store"});
-      if (!result.ok || (await result.text()).trim() !== "shangri-la-frontier-web-v12") return;
-      const card = document.getElementById("shangri-frontier-card");
-      card.href = "shangri-la-frontier/";
-      card.target = "_blank";
-      card.rel = "noopener";
-    } catch (_) {}
-  })();
-</script>
+
 
 </body>
 </html>
