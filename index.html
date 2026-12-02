@@ -385,20 +385,10 @@
   .crownbound .name {font-size:clamp(1rem,2vw,1.45rem);letter-spacing:.045em;color:#ffe4a5;font-family:Georgia,serif;text-shadow:0 2px 5px #151a12,0 0 15px #251e10;}
 
   /* SHANGRI-LA FRONTIER */
-  .shangri .art {
-    background-color:#22162c;
-    background-image:url("img/bg-shangri.webp");
-    background-position: 31% center;
-  }
-  .shangri .cover { flex: 1; min-height: 260px; }
-  .shangri .name {
-    color:#ffe4b6; font-family:Georgia,serif;
-    font-weight:700; letter-spacing:.035em;
-    font-size:clamp(1.05rem,2.2vw,1.65rem);
-    text-shadow:0 2px 6px #160e22,0 0 18px #3a1526;
-    background:linear-gradient(to top,#180d20ed,#180d2055 65%,transparent);
-  }
-  .shangri:not([href]):hover {transform:none;box-shadow:var(--shadow);}
+  .shangri .art { background:#000 url("data:image/webp;base64,UklGRrACAABXRUJQVlA4IKQCAADwIACdASpAAUABPmEwlUikIyIhIDgIMIAMCWlu4XaxG8X5kAb7MsVgVpTZonkP+o/YF6Q/oAATDHOMoB7qf6NqHOMoB7qf6NqHOMoB7qf6NqHOMoB7qf6NqHOMoB7qf6NqHOMoB7qf6NqHOMoB7qf6NqHOMoB7qf6NqHOMoB7prA/wvLAPdT/PzBNuWGAJjLw7IeUTOyakBAC+tpFkWXkwVbIhbHOMoB7pnCaDSTruGq1M0IFmH/kZI2u5zO+F5YB7qf6OMCTjKAe6n+jahzjKAe6n+jahzjKAe6n+jahzjKAe6n+jahzjKAe6n+jahzjKAe6n+jahzjKAe6n+jahzjKAe6n+jEAAD+/+J/AAAAAAU6IpmuElE6uW79Kp+URTlwqaKV/sjHu/0ZO7zF8iyjecTigcrri2aHMH2vER+mPcE5QTX5zZQ3pbJ1CWL2JX+K7MLqHzGwU8bTZZTxZeJymC/FTDgw/csEI9RCLNzPXJ7Y0V6GE3alvyfk6jCvApdfpOVoRGnZzPmm+VyitCtvutm1/JyG+Ot0e5GJ+Zyas5dFDv52/Dj7T+/L7sXWiwt7uXNNSvKY5VW/mwhNJZqqfJjA6CjL+4q9Kv8rnPN1Toc+Bk+f/GQi2x/XdIWgx+h5eaMsFl7BVVctdJZngpwY7k29bdAQQEVpL33aty3zm+tmLnoXOYRrttCmmkkVmkL3C73x97E/WmRc8eOXaRMW/SgH1vau01e/wUm9++Legj/mxBrFqQy60UknJWSfroomuK2mbkEmhDyvC8UlJcoWBlwET/uyBFkIzfJZNmbJ2NuGDL0FU8vW7xeaEhnzNDp6Cm6PZxQzE6R9qNl4pSss25/kuIA4NF+qRSCN+zRlie0hsAAAAAAAAAAA") center / contain no-repeat; }
+  .shangri .cover { flex:none; width:100%; aspect-ratio:1; min-height:0; background:#000; }
+  .shangri .name { color:#fff; font-family:Georgia,serif; font-weight:700; letter-spacing:.025em; font-size:clamp(1.05rem,2.2vw,1.65rem); text-shadow:none; background:none; padding:0 6% 8%; }
+  .shangri { height:auto; align-self:start; background:#000; }
   .grid li:nth-child(5) .card {animation-delay:.28s;}
 
 </style>
