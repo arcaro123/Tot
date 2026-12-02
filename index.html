@@ -542,7 +542,7 @@
     
       <!-- SHANGRI-LA FRONTIER -->
       <li>
-        <a id="shangri-frontier-card" class="card shangri" href="https://arcaro123.github.io/Shangri-la-Frontier/versions/d50e4a5359bd/" target="_blank" rel="noopener" aria-label="Jugar a Shangri-La Frontier en una pestanya nova">
+        <a id="shangri-frontier-card" class="card shangri" href="https://arcaro123.github.io/Shangri-la-Frontier/" target="_blank" rel="noopener" aria-label="Jugar a Shangri-La Frontier en una pestanya nova">
           <div class="cover">
             <div class="art"><svg viewBox="0 0 320 320" width="100%" height="100%" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" style="display:block">
 <rect width="320" height="320" fill="#000"/>
@@ -577,16 +577,10 @@
   const card = document.getElementById("shangri-frontier-card");
   if (!card) return;
   const root = "https://arcaro123.github.io/Shangri-la-Frontier/";
-  async function current() {
-    try {
-      const r = await fetch(root + "version.txt", {cache:"no-store"});
-      if (!r.ok) return;
-      const version = (await r.text()).trim();
-      if (/^[0-9a-f]{12}$/.test(version)) card.href = root + "versions/" + version + "/";
-    } catch (_) {}
-  }
-  current();
-  document.addEventListener("visibilitychange", () => {if (!document.hidden) current();});
+  function refreshLink() { card.href = root + "?v=" + Date.now(); }
+  refreshLink();
+  card.addEventListener("pointerdown", refreshLink);
+  card.addEventListener("click", refreshLink);
 })();
 </script>
 </body>
