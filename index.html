@@ -396,12 +396,20 @@
   /* Keep this title at the end even when more games are added. */
   .grid > li.catalog-last { order: 2147483647; }
   .grid > li:has(> #shangri-frontier-card) { order: 2147483647; }
+  /* Discreet anime shortcut, separate from the game catalog. */
+  header { position:relative; }
+  .vinland-link { position:absolute; top:max(12px,env(safe-area-inset-top)); right:max(16px,env(safe-area-inset-right)); width:46px;height:46px;display:grid;place-items:center;border:1px solid var(--border);border-radius:12px;background:var(--panel);box-shadow:0 4px 14px #0002;transition:transform .18s,border-color .18s; }
+  .vinland-link:hover {transform:translateY(-2px);border-color:var(--accent)}
+  .vinland-link:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+  @media(max-width:600px){header{padding-top:72px}.vinland-link{right:12px;top:12px;width:42px;height:42px}}
+  @media(prefers-reduced-motion:reduce){.vinland-link{transition:none}}
 </style>
 </head>
 
 <body>
 
   <header>
+    <a class="vinland-link" href="vinland/" aria-label="Vinland Saga · Episodis" title="Vinland Saga"><svg viewBox="0 0 64 48" width="32" height="28" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="hat-gold" x2="0" y2="1"><stop stop-color="#ffe3a2"/><stop offset="1" stop-color="#ca9040"/></linearGradient></defs><ellipse cx="32" cy="35" rx="29" ry="9" fill="#d8ad60" stroke="#8e642f" stroke-width="2"/><path d="M15 33Q17 8 32 8T49 33Q32 40 15 33Z" fill="url(#hat-gold)" stroke="#936832" stroke-width="1.5"/><path d="M16 27Q32 33 48 27L49 33Q32 40 15 33Z" fill="#a93835"/><path d="M8 36Q32 44 56 36M22 14Q27 11 33 12" fill="none" stroke="#fff1bc" opacity=".65" stroke-width="1.4" stroke-linecap="round"/></svg></a>
     <h1>Els jocs de Machacadron</h1>
     <div class="bar"></div>
     <p>Tria la teva pròxima partida. Juga directament al navegador.</p>
