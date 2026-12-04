@@ -392,6 +392,10 @@
   .grid li:nth-child(5) .card {animation-delay:.28s;}
 
 .corona-cega .art{background:#244c4d}.corona-cega .name{color:#ffe6ae;font-family:Georgia,serif;letter-spacing:.075em}.corona-cega .cover{background:#244c4d}.corona-cega .art svg{width:100%;height:100%;display:block;object-fit:cover}.grid li:nth-child(6) .card{animation-delay:.28s}@media(min-width:1000px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1160px}}
+
+  /* Keep this title at the end even when more games are added. */
+  .grid > li.catalog-last { order: 2147483647; }
+  .grid > li:has(> #shangri-frontier-card) { order: 2147483647; }
 </style>
 </head>
 
@@ -541,8 +545,11 @@
       </li>
 
     
+      <!-- CORONA CEGA -->
+      <li><a class="card corona-cega" href="https://arcaro123.github.io/CORONA-CEGA/" target="_blank" rel="noopener" aria-label="Jugar a CORONA CEGA en una pestanya nova"><div class="cover"><div class="art"><svg viewBox="0 0 320 320" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block"><defs><linearGradient id="cc-bg" x2="1" y2="1"><stop stop-color="#1b424a"/><stop offset="1" stop-color="#6e9375"/></linearGradient><radialGradient id="cc-med"><stop stop-color="#3b7793"/><stop offset="1" stop-color="#133a59"/></radialGradient><linearGradient id="cc-gold" x2="0" y2="1"><stop stop-color="#ffe4a1"/><stop offset="1" stop-color="#bd904a"/></linearGradient><pattern id="cc-map" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M0 32V0H32" stroke="#d7cc99" opacity=".16" fill="none"/></pattern></defs><rect width="320" height="320" fill="url(#cc-bg)"/><rect width="320" height="320" fill="url(#cc-map)"/><g stroke="#d7c18e" opacity=".35" fill="none"><circle cx="160" cy="143" r="114"/><circle cx="160" cy="143" r="124"/><path d="M160 12v261M29 143h262M68 51l184 184m0-184L68 235"/></g><path d="M0 255 55 189 111 231 184 173 253 223 320 180V320H0Z" fill="#2b5b54"/><path d="M20 254v-58h12v-15h10v15h8v-15h10v15h8v58m184 0v-58h12v-15h10v15h8v-15h10v15h8v58" fill="#b7a176"/><circle cx="160" cy="143" r="91" fill="#243b43" stroke="url(#cc-gold)" stroke-width="5"/><circle cx="160" cy="143" r="80" fill="url(#cc-med)" stroke="#d3ad6a" stroke-width="1.5"/><g fill="url(#cc-gold)" stroke="#ffebba" stroke-width="1.3"><path d="m103 124 30 21 27-43 27 43 30-21-13 58h-88Z"/><rect x="116" y="191" width="88" height="8" rx="4"/><circle cx="103" cy="116" r="7"/><circle cx="160" cy="94" r="7"/><circle cx="217" cy="116" r="7"/></g><path d="M160 151l7 10-7 10-7-10Z" fill="#715124"/><rect x="5" y="5" width="310" height="310" rx="3" stroke="#dbbd7b" fill="none" opacity=".7"/></svg></div><span class="name">CORONA CEGA</span></div><div class="info"><span class="genre">Estratègia · Deducció</span><p>Quatre hereus, un rei i cap certesa. Descobreix les identitats rivals i conquista la corona.</p><span class="play">Jugar ara <span aria-hidden="true">↗</span></span></div></a></li>
+
       <!-- SHANGRI-LA FRONTIER -->
-      <li>
+      <li class="catalog-last">
         <a id="shangri-frontier-card" class="card shangri" href="https://arcaro123.github.io/Shangri-la-Frontier/" target="_blank" rel="noopener" aria-label="Jugar a Shangri-La Frontier en una pestanya nova">
           <div class="cover">
             <div class="art"><svg viewBox="0 0 320 320" width="100%" height="100%" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" style="display:block">
@@ -558,8 +565,6 @@
         </a>
       </li>
 
-      <!-- CORONA CEGA -->
-      <li><a class="card corona-cega" href="https://arcaro123.github.io/CORONA-CEGA/" target="_blank" rel="noopener" aria-label="Jugar a CORONA CEGA en una pestanya nova"><div class="cover"><div class="art"><svg viewBox="0 0 320 320" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="display:block"><defs><linearGradient id="cc-bg" x2="1" y2="1"><stop stop-color="#1b424a"/><stop offset="1" stop-color="#6e9375"/></linearGradient><radialGradient id="cc-med"><stop stop-color="#3b7793"/><stop offset="1" stop-color="#133a59"/></radialGradient><linearGradient id="cc-gold" x2="0" y2="1"><stop stop-color="#ffe4a1"/><stop offset="1" stop-color="#bd904a"/></linearGradient><pattern id="cc-map" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M0 32V0H32" stroke="#d7cc99" opacity=".16" fill="none"/></pattern></defs><rect width="320" height="320" fill="url(#cc-bg)"/><rect width="320" height="320" fill="url(#cc-map)"/><g stroke="#d7c18e" opacity=".35" fill="none"><circle cx="160" cy="143" r="114"/><circle cx="160" cy="143" r="124"/><path d="M160 12v261M29 143h262M68 51l184 184m0-184L68 235"/></g><path d="M0 255 55 189 111 231 184 173 253 223 320 180V320H0Z" fill="#2b5b54"/><path d="M20 254v-58h12v-15h10v15h8v-15h10v15h8v58m184 0v-58h12v-15h10v15h8v-15h10v15h8v58" fill="#b7a176"/><circle cx="160" cy="143" r="91" fill="#243b43" stroke="url(#cc-gold)" stroke-width="5"/><circle cx="160" cy="143" r="80" fill="url(#cc-med)" stroke="#d3ad6a" stroke-width="1.5"/><g fill="url(#cc-gold)" stroke="#ffebba" stroke-width="1.3"><path d="m103 124 30 21 27-43 27 43 30-21-13 58h-88Z"/><rect x="116" y="191" width="88" height="8" rx="4"/><circle cx="103" cy="116" r="7"/><circle cx="160" cy="94" r="7"/><circle cx="217" cy="116" r="7"/></g><path d="M160 151l7 10-7 10-7-10Z" fill="#715124"/><rect x="5" y="5" width="310" height="310" rx="3" stroke="#dbbd7b" fill="none" opacity=".7"/></svg></div><span class="name">CORONA CEGA</span></div><div class="info"><span class="genre">Estratègia · Deducció</span><p>Quatre hereus, un rei i cap certesa. Descobreix les identitats rivals i conquista la corona.</p><span class="play">Jugar ara <span aria-hidden="true">↗</span></span></div></a></li>
     </ul>
   </main>
 
@@ -579,6 +584,16 @@
 (() => {
   const card = document.getElementById("shangri-frontier-card");
   if (!card) return;
+  const item = card.closest("li");
+  const grid = item?.parentElement;
+  if (grid) {
+    item.classList.add("catalog-last");
+    const pinLast = () => {
+      if (item.parentElement === grid && grid.lastElementChild !== item) grid.appendChild(item);
+    };
+    pinLast();
+    new MutationObserver(pinLast).observe(grid, { childList: true });
+  }
   const root = "https://arcaro123.github.io/Shangri-la-Frontier/";
   function refreshLink() { card.href = root + "?v=" + Date.now(); }
   refreshLink();
