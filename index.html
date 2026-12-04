@@ -396,20 +396,20 @@
   /* Keep this title at the end even when more games are added. */
   .grid > li.catalog-last { order: 2147483647; }
   .grid > li:has(> #shangri-frontier-card) { order: 2147483647; }
-  /* Discreet anime shortcut, separate from the game catalog. */
+  /* Token game shortcut, separate from the game catalog. */
   header { position:relative; }
-  .vinland-link { position:fixed; top:max(18px,env(safe-area-inset-top,0px)); right:max(18px,env(safe-area-inset-right,0px)); width:52px;height:52px;display:grid;place-items:center;z-index:9999;border:1px solid var(--accent);border-radius:14px;background:var(--panel);box-shadow:0 6px 18px #0005;text-decoration:none;transition:transform .18s,border-color .18s; }
-  .vinland-link svg {display:block;width:34px;height:30px;}
-  .vinland-link:hover {transform:translateY(-2px);border-color:var(--accent)}
-  .vinland-link:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
-  @media(max-width:600px){header{padding-top:72px}.vinland-link{right:12px;top:12px;width:46px;height:46px}}
-  @media(prefers-reduced-motion:reduce){.vinland-link{transition:none}}
+  .token-link { position:fixed; top:max(18px,env(safe-area-inset-top,0px)); right:max(18px,env(safe-area-inset-right,0px)); width:52px;height:52px;display:grid;place-items:center;z-index:9999;border:1px solid var(--accent);border-radius:14px;background:var(--panel);box-shadow:0 6px 18px #0005;text-decoration:none;transition:transform .18s,border-color .18s; }
+  .token-link svg {display:block;width:34px;height:30px;}
+  .token-link:hover {transform:translateY(-2px);border-color:var(--accent)}
+  .token-link:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+  @media(max-width:600px){header{padding-top:72px}.token-link{right:12px;top:12px;width:46px;height:46px}}
+  @media(prefers-reduced-motion:reduce){.token-link{transition:none}}
 </style>
 </head>
 
 <body>
 
-  <a class="vinland-link" href="vinland/" aria-label="Vinland Saga · Episodis" title="Vinland Saga"><svg viewBox="0 0 64 48" width="32" height="28" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="hat-gold" x2="0" y2="1"><stop stop-color="#ffe3a2"/><stop offset="1" stop-color="#ca9040"/></linearGradient></defs><ellipse cx="32" cy="35" rx="29" ry="9" fill="#d8ad60" stroke="#8e642f" stroke-width="2"/><path d="M15 33Q17 8 32 8T49 33Q32 40 15 33Z" fill="url(#hat-gold)" stroke="#936832" stroke-width="1.5"/><path d="M16 27Q32 33 48 27L49 33Q32 40 15 33Z" fill="#a93835"/><path d="M8 36Q32 44 56 36M22 14Q27 11 33 12" fill="none" stroke="#fff1bc" opacity=".65" stroke-width="1.4" stroke-linecap="round"/></svg></a>
+  <a class="token-link" href="token-simulator/" aria-label="Simulador de tokens ficticis de Fortnite" title="Simulador de tokens"><svg viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M24 3 42 13v22L24 45 6 35V13Z" fill="#387aab" stroke="#93d9ff" stroke-width="2"/><path d="M17 14h16v6H23v5h8v6h-8v6h-6Z" fill="#fff"/><path d="M9 15 24 6l15 9" fill="none" stroke="#c1ecff" stroke-width="1.5"/></svg></a>
 
   <header>
     <h1>Els jocs de Machacadron</h1>
