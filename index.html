@@ -396,20 +396,11 @@
   /* Keep this title at the end even when more games are added. */
   .grid > li.catalog-last { order: 2147483647; }
   .grid > li:has(> #shangri-frontier-card) { order: 2147483647; }
-  /* Token game shortcut, separate from the game catalog. */
   header { position:relative; }
-  .token-link { position:fixed; top:max(18px,env(safe-area-inset-top,0px)); right:max(18px,env(safe-area-inset-right,0px)); width:52px;height:52px;display:grid;place-items:center;z-index:9999;border:1px solid var(--accent);border-radius:14px;background:var(--panel);box-shadow:0 6px 18px #0005;text-decoration:none;transition:transform .18s,border-color .18s; }
-  .token-link svg {display:block;width:34px;height:30px;}
-  .token-link:hover {transform:translateY(-2px);border-color:var(--accent)}
-  .token-link:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
-  @media(max-width:600px){header{padding-top:72px}.token-link{right:12px;top:12px;width:46px;height:46px}}
-  @media(prefers-reduced-motion:reduce){.token-link{transition:none}}
 </style>
 </head>
 
 <body>
-
-  <a class="token-link" href="token-simulator/" aria-label="Simulador de tokens ficticis de Fortnite" title="Simulador de tokens"><svg viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M24 3 42 13v22L24 45 6 35V13Z" fill="#387aab" stroke="#93d9ff" stroke-width="2"/><path d="M17 14h16v6H23v5h8v6h-8v6h-6Z" fill="#fff"/><path d="M9 15 24 6l15 9" fill="none" stroke="#c1ecff" stroke-width="1.5"/></svg></a>
 
   <header>
     <h1>Els jocs de Machacadron</h1>
