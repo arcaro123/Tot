@@ -397,6 +397,11 @@
   .grid > li.catalog-last { order: 2147483647; }
   .grid > li:has(> #shangri-frontier-card) { order: 2147483647; }
   header { position:relative; }
+  /* PokemonQuest: temporary update status. Restore the link from data-play-url. */
+  .card.updating { cursor: default; }
+  .card.updating:hover { transform:none; box-shadow:var(--shadow); }
+  .card.updating:hover .hero { transform:translate(-50%, -50%); }
+  .card.updating .play { background:#817b6e; color:#fff; }
 </style>
 </head>
 
@@ -453,11 +458,7 @@
       <!-- POKEMONQUEST -->
 
       <li>
-        <a class="card quest"
-           href="https://arcaro123.github.io/PokemonQuest/play-visual/"
-           target="_blank"
-           rel="noopener"
-           aria-label="Jugar a PokemonQuest en una pestanya nova">
+        <div class="card quest updating" data-play-url="https://arcaro123.github.io/PokemonQuest/play-visual/" aria-label="PokemonQuest: actualització en desenvolupament">
 
           <div class="cover">
             <div class="art"></div>
@@ -471,17 +472,16 @@
             <span class="genre">Aventura · Plataformes</span>
 
             <p>
-              Salta entre plataformes, esquiva els enemics
-              i recull Poké Balls per avançar de nivell.
+              Estem preparant una nova actualització del joc. Tornarà a estar disponible quan estigui llesta.
             </p>
 
             <span class="play">
-              Jugar ara
-              <span aria-hidden="true">↗</span>
+              En desenvolupament
+              <span aria-hidden="true">⚙</span>
             </span>
           </div>
 
-        </a>
+        </div>
       </li>
 
       <!-- RATLLA -->
