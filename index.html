@@ -591,7 +591,7 @@
 
       <!-- SHANGRI-LA FRONTIER -->
       <li class="catalog-last">
-        <a id="shangri-frontier-card" class="card shangri" href="https://arcaro123.github.io/Shangri-la-Frontier/" target="_blank" rel="noopener" aria-label="Jugar a Shangri-La Frontier en una pestanya nova">
+        <div id="shangri-frontier-card" class="card shangri updating" data-play-url="https://arcaro123.github.io/Shangri-la-Frontier/" aria-label="Shangri-La Frontier: actualització en desenvolupament">
           <div class="cover">
             <div class="art"><svg viewBox="0 0 320 320" width="100%" height="100%" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" style="display:block">
 <rect width="320" height="320" fill="#000"/>
@@ -605,10 +605,10 @@
           </div>
           <div class="info">
             <span class="genre">???</span>
-            <p>Tothom pot entrar. No tothom en sortirà.</p>
-            <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
+            <p>Estem preparant una nova actualització del joc. Tornarà a estar disponible quan estigui llesta.</p>
+            <span class="play">En desenvolupament <span aria-hidden="true">⚙</span></span>
           </div>
-        </a>
+        </div>
       </li>
 
     </ul>
@@ -640,6 +640,7 @@
     pinLast();
     new MutationObserver(pinLast).observe(grid, { childList: true });
   }
+  if (card.classList.contains("updating") || card.tagName !== "A") return;
   const root = "https://arcaro123.github.io/Shangri-la-Frontier/";
   function refreshLink() { card.href = root + "?v=" + Date.now(); }
   refreshLink();
