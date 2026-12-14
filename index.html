@@ -402,12 +402,17 @@
   .card.updating:hover { transform:none; box-shadow:var(--shadow); }
   .card.updating:hover .hero { transform:translate(-50%, -50%); }
   .card.updating .play { background:#817b6e; color:#fff; }
+  /* Portal brand mark */
+  header { padding-top:clamp(22px,3.8vw,46px); }
+  .portal-brand-logo { display:block; width:clamp(80px,10vw,128px); height:auto; aspect-ratio:1; object-fit:contain; margin:0 auto 15px; border-radius:20%; box-shadow:0 6px 24px #0004; }
 </style>
+  <link rel="icon" type="image/webp" href="img/portal-logo.webp">
 </head>
 
 <body>
 
   <header>
+    <img class="portal-brand-logo" src="img/portal-logo.webp" alt="Logotip de Machacadron" width="160" height="160" decoding="async">
     <h1>Els jocs de Machacadron</h1>
     <div class="bar"></div>
     <p>Tria la teva pròxima partida. Juga directament al navegador.</p>
