@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Els jocs de Machacadron</title>
-<meta name="description" content="Col·lecció de jocs en català per jugar directament al navegador: estratègia, acció roguelite, gestió medieval, jocs de taula i quiz d'anime.">
+<meta name="description" content="Col·lecció de jocs en català per jugar directament al navegador: estratègia, acció roguelite, gestió medieval i jocs de taula.">
 <meta name="theme-color" content="#17120b">
 <link rel="canonical" href="https://arcaro123.github.io/Tot/">
 <link rel="icon" type="image/webp" href="img/portal-logo.webp">
@@ -19,7 +19,7 @@
 <meta property="og:image" content="https://arcaro123.github.io/Tot/img/portal-logo.webp">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Els jocs de Machacadron">
-<meta name="twitter:description" content="Jocs en català directament al navegador: estratègia, roguelite espacial, gestió i quiz.">
+<meta name="twitter:description" content="Jocs en català directament al navegador: estratègia, roguelite espacial, jocs de taula i gestió.">
 <meta name="twitter:image" content="https://arcaro123.github.io/Tot/img/portal-logo.webp">
 
 <style>
@@ -570,9 +570,8 @@
       <button type="button" class="chip" data-filter="accio" aria-pressed="false">Acció</button>
       <button type="button" class="chip" data-filter="estrategia" aria-pressed="false">Estratègia</button>
       <button type="button" class="chip" data-filter="gestio" aria-pressed="false">Gestió i aventura</button>
-      <button type="button" class="chip" data-filter="quiz" aria-pressed="false">Quiz</button>
     </div>
-    <p class="catalog-count" id="catalog-count" aria-live="polite">11 jocs disponibles</p>
+    <p class="catalog-count" id="catalog-count" aria-live="polite">10 jocs disponibles</p>
   </section>
 
   <main>
@@ -583,7 +582,7 @@
         <a class="card nova" href="naus-roguelite/" target="_blank" rel="noopener" aria-label="Jugar a NOVA en una pestanya nova">
           <div class="cover">
             <div class="badges"><span class="badge badge-new">Nou</span></div>
-            <img class="cover-img" src="img/nova-cover.svg" alt="" decoding="async">
+            <img class="cover-img" src="img/nova-cover.jpg" alt="" decoding="async">
             <span class="name">NOVA</span>
           </div>
           <div class="info">
@@ -632,17 +631,49 @@
         </a>
       </li>
 
-      <!-- THE WHITE ROOM -->
-      <li data-platform="mobile" data-genre="quiz">
-        <a class="card white-room" href="https://arcaro123.github.io/The_White_Room/" target="_blank" rel="noopener" aria-label="Jugar a The White Room en una pestanya nova">
+      <!-- CATAN · REGNES DE L'ILLA -->
+      <li data-platform="mobile" data-genre="estrategia">
+        <a class="card catan" href="https://arcaro123.github.io/CORONA-CEGA/catan.html" target="_blank" rel="noopener" aria-label="Jugar a Catan en una pestanya nova">
           <div class="cover">
             <div class="badges"><span class="badge badge-new">Nou al portal</span></div>
-            <img class="cover-img" src="img/white-room-cover.svg" alt="" loading="lazy" decoding="async">
-            <span class="name">The White Room</span>
+            <img class="cover-img" src="img/catan-cover.jpg" alt="" loading="lazy" decoding="async">
+            <span class="name">Catan · Regnes de l'illa</span>
           </div>
           <div class="info">
-            <span class="genre">Quiz · Anime i repte diari</span>
-            <p>Posa a prova el teu coneixement d'anime amb 23 sèries, 565 preguntes explicades i un repte diari de dues sagues.</p>
+            <span class="genre">Estratègia · Tauler</span>
+            <p>Comercia amb recursos, construeix camins i poblats i domina l'illa hexagonal en aquesta adaptació web en català.</p>
+            <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
+          </div>
+        </a>
+      </li>
+
+      <!-- L'ILLA PROHIBIDA -->
+      <li data-platform="mobile" data-genre="estrategia">
+        <a class="card illa" href="https://arcaro123.github.io/ratlla/illa-prohibida/" target="_blank" rel="noopener" aria-label="Jugar a L'Illa Prohibida en una pestanya nova">
+          <div class="cover">
+            <div class="badges"><span class="badge badge-new">Nou al portal</span></div>
+            <img class="cover-img" src="img/illa-prohibida-cover.jpg" alt="" loading="lazy" decoding="async">
+            <span class="name">L'Illa Prohibida</span>
+          </div>
+          <div class="info">
+            <span class="genre">Estratègia · Cooperatiu</span>
+            <p>Recupera els tresors abans que l'illa s'enfonsi sota les onades. Col·labora, gestiona cada torn i escapa a temps.</p>
+            <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
+          </div>
+        </a>
+      </li>
+
+      <!-- LA SELVA PROHIBIDA -->
+      <li data-platform="mobile" data-genre="estrategia gestio">
+        <a class="card selva" href="https://arcaro123.github.io/ratlla/selva-prohibida/" target="_blank" rel="noopener" aria-label="Jugar a La Selva Prohibida en una pestanya nova">
+          <div class="cover">
+            <div class="badges"><span class="badge badge-new">Nou al portal</span></div>
+            <img class="cover-img" src="img/selva-prohibida-cover.jpg" alt="" loading="lazy" decoding="async">
+            <span class="name">La Selva Prohibida</span>
+          </div>
+          <div class="info">
+            <span class="genre">Aventura · Estratègia</span>
+            <p>Endinsa't a la selva, explora el temple antic i supera els perills del territori per sortir-ne amb la relíquia.</p>
             <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
           </div>
         </a>
@@ -659,54 +690,6 @@
             <span class="genre">Estratègia · Deducció</span>
             <p>Quatre hereus, un rei i cap certesa. Descobreix les identitats rivals i conquista la corona (mode local i contra IA).</p>
             <span class="play">Jugar ara · v1.9 <span aria-hidden="true">↗</span></span>
-          </div>
-        </a>
-      </li>
-
-      <!-- CATAN -->
-      <li data-platform="mobile" data-genre="estrategia">
-        <a class="card catan" href="https://arcaro123.github.io/CORONA-CEGA/catan.html" target="_blank" rel="noopener" aria-label="Jugar a Catan en una pestanya nova">
-          <div class="cover">
-            <div class="badges"><span class="badge badge-new">Nou al portal</span></div>
-            <img class="cover-img" src="img/catan-cover.svg" alt="" loading="lazy" decoding="async">
-            <span class="name">Catan · Regnes de l'illa</span>
-          </div>
-          <div class="info">
-            <span class="genre">Estratègia · Tauler</span>
-            <p>Comercia amb recursos, construeix camins i poblats i domina l'illa hexagonal en aquesta adaptació web en català.</p>
-            <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
-          </div>
-        </a>
-      </li>
-
-      <!-- L'ILLA PROHIBIDA -->
-      <li data-platform="mobile" data-genre="estrategia">
-        <a class="card illa" href="https://arcaro123.github.io/ratlla/illa-prohibida/" target="_blank" rel="noopener" aria-label="Jugar a L'Illa Prohibida en una pestanya nova">
-          <div class="cover">
-            <div class="badges"><span class="badge badge-new">Nou al portal</span></div>
-            <img class="cover-img" src="img/illa-prohibida-cover.svg" alt="" loading="lazy" decoding="async">
-            <span class="name">L'Illa Prohibida</span>
-          </div>
-          <div class="info">
-            <span class="genre">Estratègia · Cooperatiu</span>
-            <p>Recupera els tresors abans que l'illa s'enfonsi sota les onades. Col·labora, gestiona cada torn i escapa a temps.</p>
-            <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
-          </div>
-        </a>
-      </li>
-
-      <!-- LA SELVA PROHIBIDA -->
-      <li data-platform="mobile" data-genre="gestio">
-        <a class="card selva" href="https://arcaro123.github.io/ratlla/selva-prohibida/" target="_blank" rel="noopener" aria-label="Jugar a La Selva Prohibida en una pestanya nova">
-          <div class="cover">
-            <div class="badges"><span class="badge badge-new">Nou al portal</span></div>
-            <img class="cover-img" src="img/selva-prohibida-cover.svg" alt="" loading="lazy" decoding="async">
-            <span class="name">La Selva Prohibida</span>
-          </div>
-          <div class="info">
-            <span class="genre">Aventura · Estratègia</span>
-            <p>Endinsa't a la selva, explora el temple antic i supera els perills del territori per sortir-ne amb la relíquia.</p>
-            <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
           </div>
         </a>
       </li>
@@ -777,7 +760,7 @@
       <summary>Novetats recents del catàleg</summary>
       <ul>
         <li><strong>NOVA (nou joc):</strong> shooter espacial roguelite en HTML5/Canvas pur, optimitzat per a mòbil i ordinador amb càrrega instantània.</li>
-        <li><strong>Nous jocs afegits al portal:</strong> <em>The White Room</em>, <em>Catan · Regnes de l'illa</em>, <em>L'Illa Prohibida</em> i <em>La Selva Prohibida</em>.</li>
+        <li><strong>Nous jocs i portades il·lustrades:</strong> <em>Catan · Regnes de l'illa</em>, <em>L'Illa Prohibida</em> i <em>La Selva Prohibida</em> agrupats junts amb noves portades, més la portada millorada de <em>NOVA</em>.</li>
         <li><strong>Millores de rendiment:</strong> el portal passa de 200 KB a ~33 KB separant la portada de <em>KINGDOM LEGACY</em> i les altres il·lustracions a fitxers externs, amb càrrega diferida i filtres.</li>
         <li><strong>Fitxes actualitzades:</strong> <em>KINGDOM LEGACY</em> passa de <code>v0.9</code> a <code>v0.31.5</code>, <em>Ratlla</em> destaca els 8 jocs i 42 lliçons, i <em>The BattleBees</em> corregeix el seu gènere.</li>
       </ul>
@@ -806,10 +789,11 @@
   function applyFilter(key) {
     let visible = 0;
     items.forEach(li => {
+      const genres = (li.dataset.genre || "").split(/\s+/).filter(Boolean);
       const match =
         key === "all" ||
         li.dataset.platform === key ||
-        li.dataset.genre === key;
+        genres.includes(key);
       li.hidden = !match;
       if (match) visible++;
     });
