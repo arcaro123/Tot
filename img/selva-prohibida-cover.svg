@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <radialGradient id="jungle" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#3f7c4a"/>
+      <stop offset="60%" stop-color="#1b4332"/>
+      <stop offset="100%" stop-color="#0b1f18"/>
+    </radialGradient>
+    <linearGradient id="temple" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d8c38a"/>
+      <stop offset="100%" stop-color="#7c6c46"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#jungle)"/>
+  <!-- temple pyramid -->
+  <g transform="translate(200,192)">
+    <rect x="-104" y="28" width="208" height="32" rx="4" fill="#6f6241"/>
+    <rect x="-80" y="-2" width="160" height="32" rx="4" fill="#8b7a52"/>
+    <rect x="-56" y="-32" width="112" height="32" rx="4" fill="url(#temple)"/>
+    <rect x="-32" y="-62" width="64" height="32" rx="4" fill="#e5d09b"/>
+    <!-- doorway -->
+    <rect x="-16" y="18" width="32" height="42" rx="3" fill="#13261d"/>
+    <!-- glowing compass crystal -->
+    <polygon points="0,-108 20,-84 0,-60 -20,-84" fill="#5ce1e6" stroke="#e0ffff" stroke-width="2.5"/>
+  </g>
+  <!-- framing leaves -->
+  <g fill="#2d6a4f" opacity=".88">
+    <path d="M0 120 Q85 95 110 185 Q45 190 0 165 Z"/>
+    <path d="M400 110 Q315 95 290 180 Q355 188 400 160 Z"/>
+    <path d="M0 245 Q90 215 130 300 Q50 325 0 295 Z"/>
+    <path d="M400 245 Q310 215 270 300 Q350 325 400 295 Z"/>
+  </g>
+</svg>

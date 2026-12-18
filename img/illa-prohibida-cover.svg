@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <radialGradient id="sea" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#1e6f8c"/>
+      <stop offset="65%" stop-color="#0d3b54"/>
+      <stop offset="100%" stop-color="#071e2e"/>
+    </radialGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffd57a"/>
+      <stop offset="100%" stop-color="#e87a4a"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#sea)"/>
+  <!-- sinking sun ring -->
+  <circle cx="200" cy="150" r="78" fill="url(#sun)" opacity=".9"/>
+  <!-- horizon waves -->
+  <path d="M0 198 Q100 182 200 198 T400 198 L400 400 L0 400 Z" fill="#0d4a66"/>
+  <!-- island tiles sinking -->
+  <g transform="translate(200,200)">
+    <rect x="-92" y="-12" width="56" height="56" rx="8" fill="#4f9468" stroke="#d9f0df" stroke-width="2.5" transform="rotate(-12 -64 16)"/>
+    <rect x="-28" y="-34" width="60" height="60" rx="8" fill="#3a7d5d" stroke="#d9f0df" stroke-width="2.5"/>
+    <rect x="38" y="-6" width="52" height="52" rx="8" fill="#2c6760" stroke="#9fd6d0" stroke-width="2.5" transform="rotate(14 64 20)" opacity=".85"/>
+    <!-- golden chalice relic -->
+    <path d="M-12 -18 h24 l-3 18 h-18 z" fill="#ffd257" stroke="#5c3807" stroke-width="2"/>
+    <rect x="-4" y="0" width="8" height="10" fill="#ffd257"/>
+    <rect x="-12" y="10" width="24" height="5" rx="2" fill="#e5a928"/>
+  </g>
+  <!-- foam arcs -->
+  <g stroke="#b2ecf2" stroke-opacity=".42" stroke-width="3" fill="none" stroke-linecap="round">
+    <path d="M48 258q32-12 64 0t64 0"/>
+    <path d="M220 272q30-10 60 0t60 0"/>
+  </g>
+</svg>

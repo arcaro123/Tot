@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>NOVA · Roguelite espacial — Machacadron</title>
+<meta name="description" content="Sobreviu a onades espacials, millora la teva nau i derrota el Devorador d'Estrelles. Juga directament al navegador des de mòbil o ordinador.">
+<meta name="theme-color" content="#070a18">
+<link rel="icon" type="image/svg+xml" href="../img/nova-cover.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Camp de batalla espacial de NOVA"></canvas>
+
+  <!-- HUD EN PARTIDA -->
+  <div id="hud" class="hud hidden" aria-hidden="true">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="bar-group" title="Casc de la nau">
+          <span class="bar-label">HP</span>
+          <div class="bar hp-bar"><div id="hp-fill" class="bar-fill"></div><span id="hp-text" class="bar-text">100/100</span></div>
+        </div>
+        <div class="bar-group shield-group" id="shield-group" hidden title="Escut regeneratiu">
+          <span class="bar-label">ESC</span>
+          <div class="bar shield-bar"><div id="shield-fill" class="bar-fill"></div></div>
+        </div>
+        <div class="bar-group" title="Experiència per al següent nivell">
+          <span class="bar-label" id="lvl-label">NV 1</span>
+          <div class="bar xp-bar"><div id="xp-fill" class="bar-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="wave-badge">
+          <span id="wave-text">ONADA 1 / 6</span>
+          <span id="wave-timer" class="wave-timer">00:35</span>
+        </div>
+        <div id="overcharge-pill" class="buff-pill hidden">SOBRECÀRREGA</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="score-box">
+          <span id="score-text" class="score-val">0</span>
+          <span id="kills-text" class="kills-val">0 baixes</span>
+        </div>
+        <div class="hud-buttons">
+          <button type="button" id="btn-aim" class="icon-btn" title="Canviar mode d'apunt (Auto / Ratolí)" aria-label="Canviar mode d'apunt">AUTO</button>
+          <button type="button" id="btn-mute" class="icon-btn" title="Silenciar o activar so (M)" aria-label="Silenciar so">🔊</button>
+          <button type="button" id="btn-pause" class="icon-btn" title="Pausa (P / Esc)" aria-label="Pausa">⏸</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BARRA DEL CAP FINAL -->
+    <div id="boss-hud" class="boss-hud hidden">
+      <div class="boss-name">EL DEVORADOR D'ESTRELLES</div>
+      <div class="boss-bar"><div id="boss-fill" class="boss-fill"></div></div>
+    </div>
+
+    <!-- AVÍS D'ONADA / CAP -->
+    <div id="banner" class="banner hidden" aria-live="polite"></div>
+
+    <!-- CONTROLS TÀCTILS (mòbil / tauleta) -->
+    <div id="touch-actions" class="touch-actions hidden">
+      <button type="button" id="btn-emp" class="touch-btn emp-btn" aria-label="Activar ona EMP">
+        <span class="touch-label">EMP</span>
+        <span id="emp-cd-text" class="touch-cd"></span>
+      </button>
+      <button type="button" id="btn-dash" class="touch-btn dash-btn" aria-label="Propulsor Dash">
+        <span class="touch-label">DASH</span>
+        <span id="dash-cd-text" class="touch-cd"></span>
+      </button>
+    </div>
+
+    <!-- INDICADORS INFERIORS D'ESCRIPTORI -->
+    <div id="desktop-hints" class="desktop-hints">
+      <span class="hint-chip" id="dash-hint"><kbd>Espai</kbd> Dash</span>
+      <span class="hint-chip" id="emp-hint"><kbd>E</kbd> EMP</span>
+      <span class="hint-chip"><kbd>WASD</kbd> Moure</span>
+      <span class="hint-chip"><kbd>P</kbd> Pausa</span>
+    </div>
+  </div>
+
+  <!-- PANTALLA D'INICI -->
+  <div id="start-screen" class="overlay">
+    <div class="panel start-panel">
+      <a href="../" class="back-link" aria-label="Tornar al portal de Machacadron">← Els jocs de Machacadron</a>
+      <div class="title-wrap">
+        <img src="../img/nova-cover.svg" alt="" class="logo-emblem" width="84" height="84">
+        <div>
+          <p class="eyebrow">ROGUELITE ESPACIAL</p>
+          <h1>NOVA</h1>
+        </div>
+      </div>
+      <p class="subtitle">Esquiva, recull cristalls d'energia, combina millores i derrota el Devorador d'Estrelles en partides de 3–5 minuts.</p>
+
+      <div class="ship-section">
+        <span class="section-label">Tria la teva nau</span>
+        <div class="ship-grid" role="radiogroup" aria-label="Selecció de nau">
+          <button type="button" class="ship-card active" data-ship="falco" role="radio" aria-checked="true">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <polygon points="32,8 54,48 38,40 32,48 26,40 10,48" fill="#e2e8f0" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round"/>
+              <polygon points="32,16 38,34 26,34" fill="#ffc83a"/>
+            </svg>
+            <strong>Falcó</strong>
+            <small>Equilibrada · Canó doble</small>
+          </button>
+          <button type="button" class="ship-card" data-ship="vespera" role="radio" aria-checked="false">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <polygon points="32,6 46,50 32,40 18,50" fill="#bae6fd" stroke="#ffc83a" stroke-width="2.5" stroke-linejoin="round"/>
+              <circle cx="13" cy="30" r="5" fill="#38bdf8"/>
+              <circle cx="51" cy="30" r="5" fill="#38bdf8"/>
+            </svg>
+            <strong>Vespera</strong>
+            <small>Ràpida · 1 drone orbital</small>
+          </button>
+          <button type="button" class="ship-card" data-ship="bastio" role="radio" aria-checked="false">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <polygon points="32,10 54,28 48,50 16,50 10,28" fill="#cbd5e1" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round"/>
+              <circle cx="32" cy="31" r="10" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+            </svg>
+            <strong>Bastió</strong>
+            <small>Resistent · Escut i EMP</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="stats-strip" id="menu-stats">
+        <div><strong id="stat-best">0</strong><span>Rècord</span></div>
+        <div><strong id="stat-wave">0</strong><span>Millor onada</span></div>
+        <div><strong id="stat-kills">0</strong><span>Baixes totals</span></div>
+        <div><strong id="stat-wins">0</strong><span>Victòries</span></div>
+      </div>
+
+      <div class="start-actions">
+        <button type="button" id="btn-play" class="btn-primary">Jugar ara</button>
+        <button type="button" id="btn-menu-mute" class="btn-secondary" aria-label="Activar o silenciar so">So: Activat</button>
+      </div>
+      <p class="controls-note">Ordinador: WASD/Fletxes · Espai (Dash) · E (EMP) &nbsp;|&nbsp; Mòbil: arrossega per moure't · tret automàtic</p>
+    </div>
+  </div>
+
+  <!-- MILLORA EN PUJAR DE NIVELL -->
+  <div id="levelup-screen" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="levelup-title">
+    <div class="panel levelup-panel">
+      <p class="eyebrow">NIVELL <span id="levelup-lvl">2</span></p>
+      <h2 id="levelup-title">Tria una millora</h2>
+      <div id="upgrade-grid" class="upgrade-grid"></div>
+    </div>
+  </div>
+
+  <!-- PAUSA -->
+  <div id="pause-screen" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="panel compact-panel">
+      <h2 id="pause-title">Partida en pausa</h2>
+      <p id="pause-summary" class="subtitle"></p>
+      <div class="stack-actions">
+        <button type="button" id="btn-resume" class="btn-primary">Continuar</button>
+        <button type="button" id="btn-restart-pause" class="btn-secondary">Reiniciar partida</button>
+        <button type="button" id="btn-home-pause" class="btn-ghost">Menú principal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINAL DE PARTIDA / VICTÒRIA -->
+  <div id="end-screen" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="end-title">
+    <div class="panel compact-panel">
+      <p class="eyebrow" id="end-eyebrow">MISSIÓ ACABADA</p>
+      <h2 id="end-title">Nau destruïda</h2>
+      <p id="end-new-record" class="record-badge hidden">NOU RÈCORD!</p>
+      <div class="stats-strip end-stats">
+        <div><strong id="end-score">0</strong><span>Punts</span></div>
+        <div><strong id="end-wave">1</strong><span>Onada</span></div>
+        <div><strong id="end-kills">0</strong><span>Baixes</span></div>
+        <div><strong id="end-time">00:00</strong><span>Temps</span></div>
+      </div>
+      <div class="stack-actions">
+        <button type="button" id="btn-endless" class="btn-primary hidden">Seguir en mode infinit</button>
+        <button type="button" id="btn-retry" class="btn-primary">Tornar a jugar</button>
+        <button type="button" id="btn-home-end" class="btn-ghost">Menú principal</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
