@@ -272,7 +272,20 @@
   .quest .art { background: #ffc83a url("img/bg-quest.svg") center / cover; }
   .ratlla .art { background: #f6efe4 url("img/bg-ratlla.svg") center / cover; }
   .crownbound .art { background: radial-gradient(ellipse at 50% 24%, #c2c994, #607d56 62%, #283d34); }
-  .corona-cega .cover { background: #244c4d; }
+  .polirol .cover { background: #244c4d; }
+  .polirol-mosaic {
+    display: grid;
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .polirol-mosaic img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    object-fit: cover;
+  }
   .shangri .cover { background: #000; }
 
   .hero, .mini {
@@ -379,7 +392,7 @@
     text-shadow: 0 2px 5px #151a12, 0 0 15px #251e10;
   }
 
-  .corona-cega .name {
+  .polirol .name {
     color: #ffe6ae;
     font-family: Georgia, serif;
     letter-spacing: .075em;
@@ -571,7 +584,7 @@
       <button type="button" class="chip" data-filter="estrategia" aria-pressed="false">Estratègia</button>
       <button type="button" class="chip" data-filter="gestio" aria-pressed="false">Gestió i aventura</button>
     </div>
-    <p class="catalog-count" id="catalog-count" aria-live="polite">10 jocs disponibles</p>
+    <p class="catalog-count" id="catalog-count" aria-live="polite">7 entrades al catàleg</p>
   </section>
 
   <main>
@@ -631,65 +644,23 @@
         </a>
       </li>
 
-      <!-- CATAN · REGNES DE L'ILLA -->
-      <li data-platform="mobile" data-genre="estrategia">
-        <a class="card catan" href="https://arcaro123.github.io/PoliRol/corona/catan.html" target="_blank" rel="noopener" aria-label="Jugar a Catan en una pestanya nova">
-          <div class="cover">
-            <div class="badges"><span class="badge badge-new">Nou al portal</span></div>
-            <img class="cover-img" src="img/catan-cover.jpg" alt="" loading="lazy" decoding="async">
-            <span class="name">Catan · Regnes de l'illa</span>
-          </div>
-          <div class="info">
-            <span class="genre">Estratègia · Tauler</span>
-            <p>Comercia amb recursos, construeix camins i poblats i domina l'illa hexagonal en aquesta adaptació web en català.</p>
-            <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
-          </div>
-        </a>
-      </li>
-
-      <!-- L'ILLA PROHIBIDA -->
-      <li data-platform="mobile" data-genre="estrategia">
-        <a class="card illa" href="https://arcaro123.github.io/PoliRol/illa-prohibida/" target="_blank" rel="noopener" aria-label="Jugar a L'Illa Prohibida en una pestanya nova">
-          <div class="cover">
-            <div class="badges"><span class="badge badge-new">Nou al portal</span></div>
-            <img class="cover-img" src="img/illa-prohibida-cover.jpg" alt="" loading="lazy" decoding="async">
-            <span class="name">L'Illa Prohibida</span>
-          </div>
-          <div class="info">
-            <span class="genre">Estratègia · Cooperatiu</span>
-            <p>Recupera els tresors abans que l'illa s'enfonsi sota les onades. Col·labora, gestiona cada torn i escapa a temps.</p>
-            <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
-          </div>
-        </a>
-      </li>
-
-      <!-- LA SELVA PROHIBIDA -->
+      <!-- POLIROL -->
       <li data-platform="mobile" data-genre="estrategia gestio">
-        <a class="card selva" href="https://arcaro123.github.io/PoliRol/selva-prohibida/" target="_blank" rel="noopener" aria-label="Jugar a La Selva Prohibida en una pestanya nova">
+        <a class="card polirol" href="https://arcaro123.github.io/PoliRol/" target="_blank" rel="noopener" aria-label="Obrir PoliRol en una pestanya nova">
           <div class="cover">
-            <div class="badges"><span class="badge badge-new">Nou al portal</span></div>
-            <img class="cover-img" src="img/selva-prohibida-cover.jpg" alt="" loading="lazy" decoding="async">
-            <span class="name">La Selva Prohibida</span>
+            <div class="cover-img polirol-mosaic" aria-hidden="true">
+              <img src="img/catan-cover.jpg" alt="" loading="lazy" decoding="async">
+              <img src="img/kronos-cover.svg" alt="" loading="lazy" decoding="async">
+              <img src="img/illa-prohibida-cover.jpg" alt="" loading="lazy" decoding="async">
+              <img src="img/selva-prohibida-cover.jpg" alt="" loading="lazy" decoding="async">
+            </div>
+            <div class="badges"><span class="badge badge-new">4 jocs</span></div>
+            <span class="name">PoliRol</span>
           </div>
           <div class="info">
-            <span class="genre">Aventura · Estratègia</span>
-            <p>Endinsa't a la selva, explora el temple antic i supera els perills del territori per sortir-ne amb la relíquia.</p>
-            <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
-          </div>
-        </a>
-      </li>
-
-      <!-- KRONOS -->
-      <li data-platform="mobile" data-genre="estrategia">
-        <a class="card corona-cega" href="https://arcaro123.github.io/PoliRol/corona/" target="_blank" rel="noopener" aria-label="Jugar a Kronos en una pestanya nova">
-          <div class="cover">
-            <img class="cover-img" src="img/kronos-cover.svg" alt="" loading="lazy" decoding="async">
-            <span class="name">Kronos</span>
-          </div>
-          <div class="info">
-            <span class="genre">Estratègia · Deducció</span>
-            <p>Quatre hereus, un rei i cap certesa. Descobreix les identitats rivals i conquista la corona (mode local i contra IA).</p>
-            <span class="play">Jugar ara · v1.9 <span aria-hidden="true">↗</span></span>
+            <span class="genre">Estratègia · Jocs de taula</span>
+            <p>Tria entre Catan, Kronos, L’Illa Prohibida i La Selva Prohibida.</p>
+            <span class="play">Obrir PoliRol <span aria-hidden="true">↗</span></span>
           </div>
         </a>
       </li>
@@ -760,7 +731,7 @@
       <summary>Novetats recents del catàleg</summary>
       <ul>
         <li><strong>NOVA (nou joc):</strong> shooter espacial roguelite en HTML5/Canvas pur, optimitzat per a mòbil i ordinador amb càrrega instantània.</li>
-        <li><strong>Nous jocs i portades il·lustrades:</strong> <em>Catan · Regnes de l'illa</em>, <em>L'Illa Prohibida</em> i <em>La Selva Prohibida</em> agrupats junts amb noves portades, més la portada millorada de <em>NOVA</em>.</li>
+        <li><strong>PoliRol:</strong> Catan, Kronos, L’Illa Prohibida i La Selva Prohibida comparteixen ara una sola entrada.</li>
         <li><strong>Millores de rendiment:</strong> el portal passa de 200 KB a ~33 KB separant la portada de <em>KINGDOM LEGACY</em> i les altres il·lustracions a fitxers externs, amb càrrega diferida i filtres.</li>
         <li><strong>Fitxes actualitzades:</strong> <em>KINGDOM LEGACY</em> passa de <code>v0.9</code> a <code>v0.31.5</code>, <em>Ratlla</em> destaca els 8 jocs i 42 lliçons, i <em>The BattleBees</em> corregeix el seu gènere.</li>
       </ul>
@@ -801,7 +772,7 @@
       btn.setAttribute("aria-pressed", String(btn.dataset.filter === key));
     });
     if (countEl) {
-      countEl.textContent = visible === 1 ? "1 joc disponible" : `${visible} jocs disponibles`;
+      countEl.textContent = visible === 1 ? "1 entrada al catàleg" : `${visible} entrades al catàleg`;
     }
   }
 
