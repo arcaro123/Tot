@@ -55,6 +55,43 @@
   }
 
   let stats = loadStats();
+  const MISSIONS = {
+    quick: { name: "Exprés", duration: 26, waves: 4, bossHp: 1120 },
+    classic: { name: "Clàssic", duration: 32, waves: 6, bossHp: 1650 },
+    daily: { name: "Repte diari", duration: 27, waves: 5, bossHp: 1380 }
+  };
+  const DAILY_RULES = [
+    { name: "Camp magnètic", hint: "Més abast per recollir cristalls, però les naus enemigues són més ràpides.",
+      apply: p => { p.magnet *= 1.65; }, enemySpeed: 1.14 },
+    { name: "Pols de xoc", hint: "Comences amb EMP, però els enemics tenen més resistència.",
+      apply: p => { p.empLvl = Math.max(1, p.empLvl); }, enemyHp: 1.18 },
+    { name: "Motor lleuger", hint: "L’impuls es recarrega abans, però tens menys casc.",
+      apply: p => { p.dashMaxCd = 1.2; p.maxHp = Math.round(p.maxHp * 0.8); p.hp = p.maxHp; } },
+    { name: "Doble combustible", hint: "Dispares més de pressa i les onades porten més enemics.",
+      apply: p => { p.fireRate *= 1.25; }, spawnRate: 0.81 }
+  ];
+  function dayInfo(date = new Date()) {
+    const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+    return { day, rule: DAILY_RULES[day % DAILY_RULES.length] };
+  }
+  let selectedMission = "quick";
+  let mission = MISSIONS.quick;
+  let runDay = null;
+  let runRule = null;
+  let dailyRefreshDay = null;
+  function refreshMissionMenu() {
+    const { day, rule } = dayInfo();
+    dailyRefreshDay = day;
+    const dailyBest = stats.daily?.day === day ? stats.daily.score : 0;
+    const hints = {
+      quick: "Tres onades curtes i el cap final. Ideal per a una partida ràpida.",
+      classic: "Cinc onades i el cap final. El recorregut original de NOVA.",
+      daily: `${rule.name} · ${rule.hint} Rècord d’avui: ${dailyBest.toLocaleString("ca-ES")}.`
+    };
+    document.querySelectorAll("[data-mission]").forEach(b =>
+      b.setAttribute("aria-pressed", String(b.dataset.mission === selectedMission)));
+    $("mission-note").textContent = hints[selectedMission];
+  }
 
   function refreshMenuStats() {
     $("stat-best").textContent = stats.bestScore.toLocaleString("ca-ES");
@@ -169,25 +206,53 @@
   // --- ESTAT DEL CANVAS I ESCALA ---
   let W = window.innerWidth;
   let H = window.innerHeight;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dpr = 1;
+  let hudTick = 0;
+  const spaceBackdrop = document.createElement("canvas");
 
   function resize() {
+    const oldW = W, oldH = H;
     W = window.innerWidth;
     H = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelBudget = 2400000;
+    dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(pixelBudget / Math.max(1, W * H)));
     canvas.width = Math.floor(W * dpr);
     canvas.height = Math.floor(H * dpr);
     canvas.style.width = `${W}px`;
     canvas.style.height = `${H}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paintBackdrop();
+    if (player && (oldW !== W || oldH !== H)) {
+      player.x = Math.min(W - 24, Math.max(24, player.x * W / Math.max(1, oldW)));
+      player.y = Math.min(H - 24, Math.max(24, player.y * H / Math.max(1, oldH)));
+      clearInput();
+    }
   }
   window.addEventListener("resize", resize);
-  resize();
 
   const isTouchDevice = () =>
     window.matchMedia("(pointer: coarse)").matches ||
-    "ontouchstart" in window ||
-    navigator.maxTouchPoints > 0;
+    window.matchMedia("(any-pointer: coarse)").matches;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let touchActive = isTouchDevice();
+  let hand = "right";
+  try { if (localStorage.getItem("nova_controls_hand") === "left") hand = "left"; } catch {}
+  const handButtons = [...document.querySelectorAll("[data-hand-toggle]")];
+  function syncControls() {
+    if (touchActive) autoAim = true;
+    document.body.classList.toggle("nova-touch", touchActive);
+    touchActions.classList.toggle("hidden", !touchActive);
+    document.body.classList.toggle("actions-left", hand === "left");
+    handButtons.forEach(b => {
+      b.hidden = !touchActive;
+      b.textContent = hand === "right" ? "Botons a la dreta · Canvia" : "Botons a l’esquerra · Canvia";
+    });
+  }
+  handButtons.forEach(b => b.addEventListener("click", () => {
+    hand = hand === "right" ? "left" : "right";
+    try { localStorage.setItem("nova_controls_hand", hand); } catch {}
+    syncControls();
+  }));
 
   // --- ESTRELLES I NEBULOSES DE FONS ---
   const stars = [];
@@ -209,8 +274,12 @@
   let runTime = 0;
   let wave = 1;
   let waveTimer = 32;
-  const WAVE_DUR = 32;
-  const FINAL_WAVE = 6;
+  const COMBO_WINDOW = 4;
+  let combo = 0, comboTime = 0, bestCombo = 0;
+  let rerolls = 1;
+  let victoryTimer = 0;
+  let creditedKills = 0;
+  let upgradeChoices = [];
   let score = 0;
   let kills = 0;
   let spawnTimer = 0;
@@ -248,6 +317,8 @@
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) {
       if (mode === "playing") e.preventDefault();
     }
+    if (e.repeat && !["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) return;
+    if (k === " " && e.target instanceof HTMLButtonElement && mode !== "playing") return;
     keys.add(k);
 
     if (k === "m") {
@@ -281,6 +352,7 @@
     if (mode !== "playing") return;
     if (e.pointerType === "touch" || e.pointerType === "pen") {
       if (touchMoveId === null) {
+        if (!touchActive) { touchActive = true; syncControls(); }
         touchMoveId = e.pointerId;
         joyOrigin = { x: e.clientX, y: e.clientY };
         joyCurr = { x: e.clientX, y: e.clientY };
@@ -295,10 +367,10 @@
     joyCurr = { x: e.clientX, y: e.clientY };
     const dx = joyCurr.x - joyOrigin.x;
     const dy = joyCurr.y - joyOrigin.y;
-    const maxR = 54;
+    const maxR = 42;
     const dist = Math.hypot(dx, dy);
-    if (dist > 6) {
-      const mag = Math.min(1, dist / maxR);
+    if (dist > 5) {
+      const mag = Math.min(1, (dist - 5) / (maxR - 5));
       joyVec = { x: (dx / dist) * mag, y: (dy / dist) * mag };
     } else {
       joyVec = { x: 0, y: 0 };
@@ -312,6 +384,26 @@
   }
   canvas.addEventListener("pointerup", releaseTouch);
   canvas.addEventListener("pointercancel", releaseTouch);
+  canvas.addEventListener("lostpointercapture", releaseTouch);
+  function clearInput() {
+    keys.clear();
+    const id = touchMoveId;
+    touchMoveId = null;
+    joyVec = { x: 0, y: 0 };
+    if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  }
+  function suspendRun() {
+    clearInput();
+    if (mode === "playing") togglePause();
+  }
+  window.addEventListener("blur", suspendRun);
+  window.addEventListener("pagehide", suspendRun);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) suspendRun();
+    else if (mode === "menu" && dailyRefreshDay !== dayInfo().day) refreshMissionMenu();
+  });
+  resize();
+  syncControls();
 
   // --- CREACIÓ DE LA PARTIDA ---
   function createPlayer(shipId) {
@@ -368,7 +460,14 @@
     A.unlock();
     A.click();
     selectedShipId = shipId;
+    mission = MISSIONS[selectedMission];
+    const today = selectedMission === "daily" ? dayInfo() : null;
+    runDay = today?.day ?? null;
+    runRule = today?.rule ?? null;
     player = createPlayer(shipId);
+    runRule?.apply(player);
+    if (mission === MISSIONS.quick) player.xpNext = 32;
+    if (selectedMission !== "classic") player.invuln = 0.9;
     bullets = [];
     enemyBullets = [];
     enemies = [];
@@ -384,17 +483,20 @@
     pendingLevelUps = 0;
 
     wave = 1;
-    waveTimer = WAVE_DUR;
+    waveTimer = mission.duration;
     endless = false;
     bossDefeatedOnce = false;
     runTime = 0;
     score = 0;
     kills = 0;
+    combo = comboTime = bestCombo = victoryTimer = creditedKills = 0;
+    rerolls = 1;
+    upgradeChoices = [];
+    hudTick = 0;
     spawnTimer = 0.5;
     shake = 0;
     hitStop = 0;
-    touchMoveId = null;
-    joyVec = { x: 0, y: 0 };
+    clearInput();
 
     mode = "playing";
     startScreen.classList.add("hidden");
@@ -404,9 +506,9 @@
     bossHud.classList.add("hidden");
     hud.classList.remove("hidden");
     hud.setAttribute("aria-hidden", "false");
-    touchActions.classList.toggle("hidden", !isTouchDevice());
+    syncControls();
 
-    showBanner("ONADA 1 · INICI", 1.8);
+    showBanner(runRule ? runRule.name.toLocaleUpperCase("ca-ES") : "ONADA 1 · INICI", 1.8);
     updateHud();
   }
 
@@ -418,6 +520,7 @@
 
   function togglePause() {
     if (mode === "playing") {
+      clearInput();
       mode = "paused";
       $("pause-summary").textContent = `Onada ${wave} · ${score.toLocaleString("ca-ES")} punts · ${kills} baixes`;
       pauseScreen.classList.remove("hidden");
@@ -430,6 +533,7 @@
   }
 
   function goHome() {
+    clearInput();
     mode = "menu";
     hud.classList.add("hidden");
     pauseScreen.classList.add("hidden");
@@ -437,6 +541,7 @@
     levelupScreen.classList.add("hidden");
     startScreen.classList.remove("hidden");
     refreshMenuStats();
+    refreshMissionMenu();
   }
 
   // --- HABILITATS ACTIVES ---
@@ -503,7 +608,7 @@
 
   function scaleHp(base) {
     const w = endless ? wave + 2 : wave;
-    return Math.round(base * (1 + (w - 1) * 0.28));
+    return Math.round(base * (1 + (w - 1) * 0.28) * (runRule?.enemyHp ?? 1));
   }
 
   function spawnEnemy(type) {
@@ -548,8 +653,8 @@
   }
 
   function spawnBoss() {
-    const mult = endless ? 1 + (wave - FINAL_WAVE) * 0.45 : 1;
-    const hp = Math.round(1650 * mult);
+    const mult = endless ? 1 + (wave - mission.waves) * 0.45 : 1;
+    const hp = Math.round(mission.bossHp * mult);
     boss = {
       type: "boss", isBoss: true,
       x: W / 2, y: -90, vx: 0, vy: 0, r: 48,
@@ -593,7 +698,20 @@
     if (e.hp <= 0) {
       e.dead = true;
       kills += 1;
-      score += e.score;
+      combo = comboTime > 0 ? combo + 1 : 1;
+      comboTime = COMBO_WINDOW;
+      bestCombo = Math.max(bestCombo, combo);
+      const bonus = 1 + Math.min(4, Math.floor(combo / 4)) * 0.25;
+      score += Math.round(e.score * bonus);
+      if (combo === 4 || combo === 8 || combo === 12 || combo === 16) {
+        floatText(e.x, e.y - 20, `RATXA ×${bonus}`, "#c4b5fd");
+      }
+      if (e.elite) {
+        score += 250;
+        floatText(e.x, e.y - 24, "+250 · ELIT", "#fbbf24");
+        pickups.push({ x: Math.max(20, Math.min(W - 20, e.x)), y: Math.max(20, Math.min(H - 20, e.y)),
+          kind: player.hp < player.maxHp * 0.6 ? "heal" : "overcharge", life: 15, bob: 0 });
+      }
       burst(e.x, e.y, e.color, e.isBoss ? 48 : e.type === "cruiser" ? 22 : 11, e.isBoss ? 290 : 165);
       shake = Math.max(shake, e.isBoss ? 18 : e.type === "cruiser" ? 7 : 3);
       if (e.isBoss) {
@@ -610,7 +728,8 @@
         bossHud.classList.add("hidden");
         if (!endless && !bossDefeatedOnce) {
           bossDefeatedOnce = true;
-          setTimeout(() => { if (mode === "playing") endRun(true); }, 650);
+          victoryTimer = 0.48;
+          enemyBullets.length = 0;
         } else {
           showBanner("CAP DERROTAT! +1500", 2.2);
           advanceWave();
@@ -633,7 +752,8 @@
   }
 
   function damagePlayer(amount) {
-    if (!player || player.invuln > 0 || mode !== "playing") return;
+    if (!player || player.invuln > 0 || victoryTimer > 0 || mode !== "playing") return;
+    combo = comboTime = 0;
     player.invuln = 0.62;
     player.hitFlash = 0.2;
     player.shieldDelay = 4.2;
@@ -669,20 +789,23 @@
       player.xpNext = Math.round(45 + player.lvl * 22 + Math.pow(player.lvl, 1.45) * 4);
       pendingLevelUps += 1;
     }
-    if (pendingLevelUps > 0 && mode === "playing") openLevelUp();
+    if (pendingLevelUps > 0 && mode === "playing" && victoryTimer <= 0) openLevelUp();
   }
 
   // --- SELECCIÓ DE MILLORES ---
-  function openLevelUp() {
+  function openLevelUp(reroll = false) {
+    clearInput();
     mode = "levelup";
-    pendingLevelUps -= 1;
-    A.levelUp();
-    $("levelup-lvl").textContent = String(player.lvl);
+    if (!reroll) {
+      pendingLevelUps -= 1;
+      A.levelUp();
+    }
+    $("levelup-lvl").textContent = String(player.lvl - pendingLevelUps);
 
-    const pool = UPGRADES.filter(u => (upgradeCounts[u.id] || 0) < u.max);
+    const available = UPGRADES.filter(u => (upgradeCounts[u.id] || 0) < u.max);
+    const pool = reroll ? available.filter(u => !upgradeChoices.includes(u.id)) : available;
     const chosen = [];
     while (chosen.length < 3 && pool.length > 0) {
-      // Pes lleuger per raresa
       const idx = Math.floor(Math.random() * pool.length);
       chosen.push(pool.splice(idx, 1)[0]);
     }
@@ -690,10 +813,15 @@
       // Fallback: cura + dany
       player.hp = Math.min(player.maxHp, player.hp + 35);
       player.damage += 6;
-      mode = "playing";
+      levelupScreen.classList.add("hidden");
+      if (pendingLevelUps > 0) openLevelUp();
+      else mode = "playing";
       return;
     }
 
+    upgradeChoices = chosen.map(u => u.id);
+    $("btn-reroll").disabled = rerolls <= 0 || available.length - chosen.length < 3;
+    $("btn-reroll").textContent = rerolls ? "Canviar les opcions · 1 cop per partida" : "Ja has canviat les opcions";
     upgradeGrid.innerHTML = "";
     chosen.forEach((u, i) => {
       const curr = upgradeCounts[u.id] || 0;
@@ -711,6 +839,7 @@
         <span class="upgrade-lvl">NV ${curr} → ${curr + 1} / ${u.max}</span>
       `;
       btn.addEventListener("click", () => {
+        if (mode !== "levelup" || btn.parentElement !== upgradeGrid) return;
         u.apply(player);
         upgradeCounts[u.id] = curr + 1;
         A.click();
@@ -732,13 +861,22 @@
   // --- ONADES ---
   function advanceWave() {
     wave += 1;
-    waveTimer = WAVE_DUR;
-    if (wave === FINAL_WAVE && !endless) {
+    waveTimer = mission.duration;
+    if (wave === mission.waves && !endless) {
       spawnBoss();
     } else if (endless && wave % 4 === 0) {
       spawnBoss();
     } else {
-      showBanner(`ONADA ${wave}${endless ? " · INFINIT" : ` / ${FINAL_WAVE}`}`, 1.9);
+      const eliteWave = wave >= 3 && wave % 2 === 1;
+      showBanner(eliteWave ? `ONADA ${wave} · ENEMIC D’ELIT`
+        : `ONADA ${wave}${endless ? " · INFINIT" : ` / ${mission.waves}`}`, 1.9);
+      if (eliteWave) {
+        spawnEnemy("cruiser");
+        const elite = enemies[enemies.length - 1];
+        elite.elite = true;
+        elite.color = "#facc15";
+        elite.hp = elite.maxHp = Math.round(elite.hp * 1.12);
+      }
       // Petita cura de respir en canviar d'onada
       player.hp = Math.min(player.maxHp, player.hp + 15);
     }
@@ -746,12 +884,17 @@
 
   // --- FINAL DE PARTIDA ---
   function endRun(victory) {
+    if (mode === "ended") return;
+    clearInput();
     mode = "ended";
-    const isNewRecord = score > stats.bestScore;
+    const dailyBest = stats.daily?.day === runDay ? stats.daily.score : 0;
+    const isNewRecord = score > (runDay === null || endless ? stats.bestScore : dailyBest);
+    if (runDay !== null && !endless) stats.daily = { day: runDay, score: Math.max(score, dailyBest) };
     stats.bestScore = Math.max(stats.bestScore, score);
     stats.bestWave = Math.max(stats.bestWave, wave);
-    stats.totalKills += kills;
-    stats.totalRuns += 1;
+    stats.totalKills += kills - creditedKills;
+    creditedKills = kills;
+    if (!endless) stats.totalRuns += 1;
     if (victory) stats.bossWins += 1;
     saveStats(stats);
 
@@ -762,6 +905,7 @@
     $("end-wave").textContent = String(wave);
     $("end-kills").textContent = String(kills);
     $("end-time").textContent = fmtTime(runTime);
+    $("end-extra").textContent = `${mission.name} · Millor ratxa: ${bestCombo} ${bestCombo === 1 ? "baixa" : "baixes"}`;
     $("btn-endless").classList.toggle("hidden", !victory);
 
     if (victory) A.victory();
@@ -901,6 +1045,15 @@
 
     if (mode !== "playing") return;
     if (hitStop > 0) { hitStop -= dt; return; }
+    if (victoryTimer > 0) {
+      victoryTimer = Math.max(0, victoryTimer - dt);
+      shake = Math.max(0, shake - dt * 45);
+      updateParticles(dt);
+      if (victoryTimer === 0) endRun(true);
+      return;
+    }
+    comboTime = Math.max(0, comboTime - dt);
+    if (!comboTime) combo = 0;
 
     runTime += dt;
     shake = Math.max(0, shake - dt * 28);
@@ -921,13 +1074,13 @@
       const cap = boss ? 8 : Math.min(34, 10 + wave * 4);
       if (enemies.length < cap) {
         const rateBase = Math.max(0.45, 1.38 - wave * 0.12);
-        spawnTimer = boss ? 2.2 : rateBase;
+        spawnTimer = (boss ? 2.2 : rateBase) * (runRule?.spawnRate ?? 1);
         const r = Math.random();
         if (wave === 1) {
           spawnEnemy(r < 0.72 ? "scout" : "rock");
         } else if (wave === 2) {
           spawnEnemy(r < 0.48 ? "scout" : r < 0.76 ? "rock" : "swarm");
-        } else if (wave === 3) {
+        } else if (wave === 3 && !boss) {
           spawnEnemy(r < 0.36 ? "scout" : r < 0.58 ? "shooter" : r < 0.8 ? "swarm" : "rock");
         } else {
           spawnEnemy(r < 0.28 ? "scout" : r < 0.48 ? "shooter" : r < 0.68 ? "swarm" : r < 0.86 ? "rock" : "cruiser");
@@ -1040,6 +1193,7 @@
       if (Math.hypot(eb.x - player.x, eb.y - player.y) < eb.r + player.radius - 3) {
         damagePlayer(eb.dmg);
         enemyBullets.splice(i, 1);
+        if (mode !== "playing") return;
       }
     }
 
@@ -1053,11 +1207,12 @@
       const dy = player.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
 
+      const motionDt = dt * (runRule?.enemySpeed ?? 1);
       if (e.isBoss) {
         updateBoss(e, dt, dx, dy, dist);
       } else if (e.type === "shooter") {
-        if (dist > 250) { e.x += (dx / dist) * e.speed * dt; e.y += (dy / dist) * e.speed * dt; }
-        else if (dist < 160) { e.x -= (dx / dist) * e.speed * 0.7 * dt; e.y -= (dy / dist) * e.speed * 0.7 * dt; }
+        if (dist > 250) { e.x += (dx / dist) * e.speed * motionDt; e.y += (dy / dist) * e.speed * motionDt; }
+        else if (dist < 160) { e.x -= (dx / dist) * e.speed * 0.7 * motionDt; e.y -= (dy / dist) * e.speed * 0.7 * motionDt; }
         e.fireCd -= dt;
         if (e.fireCd <= 0) {
           e.fireCd = Math.max(1.5, 2.6 - wave * 0.12);
@@ -1065,8 +1220,8 @@
           enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 210, vy: Math.sin(a) * 210, r: 6, dmg: 14, color: "#e879f9", life: 4 });
         }
       } else if (e.type === "cruiser") {
-        e.x += (dx / dist) * e.speed * dt;
-        e.y += (dy / dist) * e.speed * dt;
+        e.x += (dx / dist) * e.speed * motionDt;
+        e.y += (dy / dist) * e.speed * motionDt;
         e.fireCd -= dt;
         if (e.fireCd <= 0) {
           e.fireCd = 2.6;
@@ -1076,13 +1231,14 @@
           }
         }
       } else {
-        e.x += (dx / dist) * e.speed * dt;
-        e.y += (dy / dist) * e.speed * dt;
+        e.x += (dx / dist) * e.speed * motionDt;
+        e.y += (dy / dist) * e.speed * motionDt;
         if (e.type === "rock") e.rot += e.rotSpeed * dt;
       }
 
       if (Math.hypot(e.x - player.x, e.y - player.y) < e.r + player.radius - 4) {
         damagePlayer(e.dmg);
+        if (mode !== "playing") return;
       }
     }
 
@@ -1101,6 +1257,7 @@
         A.xp();
         gainXp(g.val);
         gems.splice(i, 1);
+        if (mode !== "playing") return;
       }
     }
 
@@ -1129,13 +1286,7 @@
     }
 
     // Efectes visuals
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      p.vx *= 0.94; p.vy *= 0.94;
-      p.life -= dt;
-      if (p.life <= 0) particles.splice(i, 1);
-    }
+    updateParticles(dt);
     for (let i = floats.length - 1; i >= 0; i--) {
       floats[i].y += floats[i].vy * dt;
       floats[i].life -= dt;
@@ -1156,7 +1307,18 @@
       if (afterimages[i].life <= 0) afterimages.splice(i, 1);
     }
 
-    updateHud();
+    hudTick -= dt;
+    if (hudTick <= 0) { hudTick = 1 / 12; updateHud(); }
+  }
+
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.94; p.vy *= 0.94;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
   }
 
   function updateBoss(b, dt, dx, dy, dist) {
@@ -1227,6 +1389,10 @@
 
   function updateHud() {
     if (!player) return;
+    $("combo-pill").classList.toggle("hidden", combo < 2);
+    const multiplier = 1 + Math.min(4, Math.floor(combo / 4)) * 0.25;
+    $("combo-text").textContent = `${combo} en ratxa · ×${multiplier.toLocaleString("ca-ES")}`;
+    $("combo-time").style.transform = `scaleX(${comboTime / COMBO_WINDOW})`;
     const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
     hpFill.style.width = `${hpPct}%`;
     hpText.textContent = `${Math.ceil(player.hp)}/${player.maxHp}`;
@@ -1240,7 +1406,7 @@
 
     lvlLabel.textContent = `NV ${player.lvl}`;
     xpFill.style.width = `${Math.min(100, (player.xp / player.xpNext) * 100)}%`;
-    waveText.textContent = endless ? `ONADA ${wave} · INF` : `ONADA ${wave} / ${FINAL_WAVE}`;
+    waveText.textContent = endless ? `ONADA ${wave} · INF` : `ONADA ${wave} / ${mission.waves}`;
     waveTimerEl.textContent = boss ? "CAP!" : fmtTime(waveTimer);
     scoreText.textContent = score.toLocaleString("ca-ES");
     killsText.textContent = `${kills} ${kills === 1 ? "baixa" : "baixes"}`;
@@ -1255,40 +1421,53 @@
     dashHint.classList.toggle("ready", player.dashCd <= 0);
     empHint.classList.toggle("cooling", player.empLvl <= 0 || player.empCd > 0);
     empHint.classList.toggle("ready", player.empLvl > 0 && player.empCd <= 0);
-    empHint.innerHTML = player.empLvl > 0 ? `<kbd>E</kbd> EMP` : `<kbd>E</kbd> EMP (bloq.)`;
+    $("emp-hint-status").textContent = player.empLvl > 0 ? "EMP" : "EMP (bloq.)";
 
     btnDash.classList.toggle("cooldown", player.dashCd > 0);
+    btnDash.setAttribute("aria-disabled", String(player.dashCd > 0));
+    btnEmp.hidden = player.empLvl <= 0;
+    btnEmp.setAttribute("aria-disabled", String(player.empLvl <= 0 || player.empCd > 0));
     dashCdText.textContent = player.dashCd > 0 ? `${player.dashCd.toFixed(1)}s` : "";
     btnEmp.classList.toggle("cooldown", player.empLvl <= 0 || player.empCd > 0);
     empCdText.textContent = player.empLvl <= 0 ? "BLOQ" : player.empCd > 0 ? `${player.empCd.toFixed(1)}s` : "";
   }
 
   // --- DIBUIX ---
-  function render() {
-    ctx.save();
-    if (shake > 0.2) {
-      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-    }
-
+  function paintBackdrop() {
+    spaceBackdrop.width = Math.floor((W + 40) * Math.min(1, dpr));
+    spaceBackdrop.height = Math.floor((H + 40) * Math.min(1, dpr));
+    const bgCtx = spaceBackdrop.getContext("2d", { alpha: false });
+    bgCtx.setTransform(spaceBackdrop.width / (W + 40), 0, 0, spaceBackdrop.height / (H + 40),
+      20 * spaceBackdrop.width / (W + 40), 20 * spaceBackdrop.height / (H + 40));
     // Fons espacial + nebuloses
-    const bg = ctx.createRadialGradient(W * 0.5, H * 0.38, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.85);
+    const bg = bgCtx.createRadialGradient(W * 0.5, H * 0.38, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.85);
     bg.addColorStop(0, "#141a38");
     bg.addColorStop(0.55, "#090d20");
     bg.addColorStop(1, "#04060f");
-    ctx.fillStyle = bg;
-    ctx.fillRect(-20, -20, W + 40, H + 40);
+    bgCtx.fillStyle = bg;
+    bgCtx.fillRect(-20, -20, W + 40, H + 40);
 
-    const neb1 = ctx.createRadialGradient(W * 0.78, H * 0.22, 10, W * 0.78, H * 0.22, Math.max(W, H) * 0.35);
+    const neb1 = bgCtx.createRadialGradient(W * 0.78, H * 0.22, 10, W * 0.78, H * 0.22, Math.max(W, H) * 0.35);
     neb1.addColorStop(0, "rgba(255, 107, 74, .11)");
     neb1.addColorStop(1, "rgba(255, 107, 74, 0)");
-    ctx.fillStyle = neb1;
-    ctx.fillRect(0, 0, W, H);
+    bgCtx.fillStyle = neb1;
+    bgCtx.fillRect(0, 0, W, H);
 
-    const neb2 = ctx.createRadialGradient(W * 0.2, H * 0.75, 10, W * 0.2, H * 0.75, Math.max(W, H) * 0.38);
+    const neb2 = bgCtx.createRadialGradient(W * 0.2, H * 0.75, 10, W * 0.2, H * 0.75, Math.max(W, H) * 0.38);
     neb2.addColorStop(0, "rgba(56, 189, 248, .1)");
     neb2.addColorStop(1, "rgba(56, 189, 248, 0)");
-    ctx.fillStyle = neb2;
-    ctx.fillRect(0, 0, W, H);
+    bgCtx.fillStyle = neb2;
+    bgCtx.fillRect(0, 0, W, H);
+
+  }
+
+  function render() {
+    ctx.save();
+    if (!reduceMotion.matches && shake > 0.2) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+
+    ctx.drawImage(spaceBackdrop, -20, -20, W + 40, H + 40);
 
     // Estrelles
     for (const s of stars) {
@@ -1479,11 +1658,11 @@
       ctx.strokeStyle = "rgba(56, 189, 248, .48)";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(joyOrigin.x, joyOrigin.y, 48, 0, Math.PI * 2);
+      ctx.arc(joyOrigin.x, joyOrigin.y, 42, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = "rgba(255, 200, 58, .55)";
       ctx.beginPath();
-      ctx.arc(joyOrigin.x + joyVec.x * 38, joyOrigin.y + joyVec.y * 38, 20, 0, Math.PI * 2);
+      ctx.arc(joyOrigin.x + joyVec.x * 32, joyOrigin.y + joyVec.y * 32, 16, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1619,6 +1798,17 @@
       ctx.fill();
       ctx.stroke();
     } else if (e.type === "cruiser") {
+      if (e.elite) {
+        ctx.beginPath();
+        ctx.arc(0, 0, e.r + 6, 0, Math.PI * 2);
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = "#fef3c7";
+        ctx.font = "800 11px system-ui,sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("ELIT", 0, -e.r - 16);
+      }
       ctx.fillStyle = fill;
       ctx.strokeStyle = "#fef3c7";
       ctx.lineWidth = 2.5;
@@ -1679,6 +1869,16 @@
     });
   });
 
+  document.querySelectorAll("[data-mission]").forEach(b => b.addEventListener("click", () => {
+    selectedMission = b.dataset.mission;
+    A.click();
+    refreshMissionMenu();
+  }));
+  $("btn-reroll").addEventListener("click", () => {
+    if (mode !== "levelup" || rerolls <= 0 || $("btn-reroll").disabled) return;
+    rerolls -= 1;
+    openLevelUp(true);
+  });
   $("btn-play").addEventListener("click", () => startGame(selectedShipId));
   $("btn-retry").addEventListener("click", () => startGame(selectedShipId));
   $("btn-restart-pause").addEventListener("click", () => startGame(selectedShipId));
@@ -1692,7 +1892,9 @@
     endScreen.classList.add("hidden");
     mode = "playing";
     player.hp = player.maxHp;
+    if (pendingLevelUps > 0) openLevelUp();
     advanceWave();
+    updateHud();
   });
 
   btnAim.addEventListener("click", () => {
@@ -1709,10 +1911,20 @@
   btnMute.addEventListener("click", onMuteClick);
   btnMenuMute.addEventListener("click", onMuteClick);
 
-  btnDash.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); triggerDash(); });
-  btnEmp.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); triggerEmp(); });
+  for (const [btn, action] of [[btnDash, triggerDash], [btnEmp, triggerEmp]]) {
+    btn.addEventListener("pointerdown", e => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      action();
+      updateHud();
+    });
+    btn.addEventListener("click", e => {
+      if (e.detail === 0) { action(); updateHud(); }
+    });
+  }
 
   refreshMenuStats();
+  refreshMissionMenu();
   refreshMuteButtons();
   requestAnimationFrame(loop);
 })();

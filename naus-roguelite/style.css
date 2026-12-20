@@ -651,3 +651,85 @@ h2 {
   .stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .desktop-hints { display: none; }
 }
+
+/* Mode de missió i controls tàctils */
+.mission-picker { border: 0; padding: 0; margin: 0 0 14px; min-inline-size: 0; }
+.mission-picker legend { padding: 0; }
+.mission-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.mission-card {
+  min-height: 52px; padding: 6px 3px; border: 1px solid var(--border); border-radius: 12px;
+  background: #141c38; color: var(--text); font: inherit; cursor: pointer;
+}
+.mission-card strong, .mission-card small { display: block; }
+.mission-card strong { font-size: .86rem; }
+.mission-card small { font-size: .68rem; color: var(--muted); margin-top: 3px; }
+.mission-card[aria-pressed="true"] { border-color: var(--cyan); background: #112e48; }
+.mission-card[aria-pressed="true"] strong { color: #bae6fd; }
+.mission-note { margin: 7px 0 0; min-height: 1.1em; color: #bae6fd; font-size: .75rem; }
+.combo-pill {
+  position: relative; overflow: hidden; min-width: 82px; padding: 3px 8px 6px; border-radius: 7px;
+  background: #29204b; text-align: center; color: #eee5ff; font-size: .68rem; font-weight: 850;
+}
+#combo-time { position: absolute; inset: auto 0 0; height: 3px; background: #c4b5fd; transform-origin: left; }
+.reroll { margin-top: 12px; }
+.reroll:disabled { opacity: .55; cursor: default; }
+.touch-note, .touch-btn[hidden], .hand-toggle[hidden], .bar-group[hidden] { display: none; }
+.overlay {
+  align-items: safe center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.nova-touch .desktop-hints, .nova-touch #btn-aim, .nova-touch .keyboard-note { display: none; }
+.nova-touch .touch-note { display: inline; }
+.nova-touch .hud-buttons .icon-btn { min-width: 44px; height: 44px; padding: 0 6px; }
+.nova-touch .hud-buttons { gap: 4px; }
+.nova-touch .touch-actions {
+  right: max(12px, calc(env(safe-area-inset-right) + 10px));
+  bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px));
+  flex-direction: row; align-items: flex-end; gap: 8px; pointer-events: none;
+}
+.nova-touch.actions-left .touch-actions {
+  right: auto; left: max(12px, calc(env(safe-area-inset-left) + 10px));
+  flex-direction: row-reverse;
+}
+.nova-touch .touch-btn { pointer-events: auto; width: clamp(58px, 17vw, 72px); height: clamp(58px, 17vw, 72px); }
+.nova-touch .emp-btn { width: 52px; height: 52px; }
+.nova-touch .touch-btn[aria-disabled="true"].cooldown { opacity: .55; }
+.nova-touch .touch-btn:not(.cooldown) { background: #123048e8; }
+.nova-touch .hand-toggle { padding-inline: 8px; color: #bae6fd; font-size: .82rem; }
+.nova-touch .overlay { backdrop-filter: none; }
+@media (max-width: 680px) {
+  .start-panel { padding: 14px; }
+  .start-panel .back-link { margin-bottom: 8px; }
+  .start-panel .logo-emblem { width: 48px; height: 48px; border-radius: 10px; }
+  .start-panel .subtitle { margin-bottom: 10px; font-size: .83rem; }
+  .start-panel .ship-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin-bottom: 10px; }
+  .start-panel .ship-card { flex-direction: column; justify-content: flex-start; text-align: center; padding: 6px 2px; gap: 3px; }
+  .start-panel .ship-card svg { width: 32px; height: 32px; }
+  .start-panel .ship-card small { text-align: center; font-size: .64rem; }
+  .start-panel .stats-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 10px; padding: 6px 4px; gap: 3px; }
+  .start-panel .stats-strip span { font-size: .6rem; letter-spacing: 0; }
+  .start-actions { flex-direction: row; gap: 5px; }
+  .start-actions button { padding: 0 8px; font-size: .86rem; }
+  .nova-touch .hud { padding: max(5px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left)); }
+  .nova-touch .hud-top { grid-template-columns: minmax(76px, 1fr) max-content minmax(90px, auto); gap: 4px; }
+  .nova-touch .hud-center { grid-column: auto; order: 0; }
+  .nova-touch .wave-badge { gap: 3px; padding: 3px 5px; font-size: .6rem; letter-spacing: 0; }
+  .nova-touch .hud-right { flex-wrap: wrap-reverse; gap: 3px; max-width: 96px; }
+  .nova-touch .score-box { min-width: 100%; }
+  .nova-touch .score-val { font-size: .92rem; }
+  .nova-touch .kills-val { font-size: .63rem; }
+  .nova-touch .bar-group { gap: 2px; }
+  .nova-touch .bar-label { width: 24px; font-size: .61rem; }
+  .nova-touch .buff-pill { padding: 3px 4px; font-size: .56rem; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .nova-touch .touch-actions { bottom: max(5px, env(safe-area-inset-bottom)); }
+  .nova-touch .touch-btn { width: 54px; height: 54px; }
+  .nova-touch .emp-btn { width: 46px; height: 46px; }
+  .overlay { align-items: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel, .buff-pill, .banner { animation: none; }
+  .ship-card, .upgrade-card, .icon-btn, .btn-primary { transition: none; }
+}

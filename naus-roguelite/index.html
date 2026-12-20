@@ -2,12 +2,12 @@
 <html lang="ca">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NOVA · Roguelite espacial — Machacadron</title>
 <meta name="description" content="Sobreviu a onades espacials, millora la teva nau i derrota el Devorador d'Estrelles. Juga directament al navegador des de mòbil o ordinador.">
 <meta name="theme-color" content="#070a18">
 <link rel="icon" type="image/jpeg" href="../img/nova-cover.jpg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <canvas id="game-canvas" aria-label="Camp de batalla espacial de NOVA"></canvas>
@@ -35,6 +35,7 @@
           <span id="wave-text">ONADA 1 / 6</span>
           <span id="wave-timer" class="wave-timer">00:35</span>
         </div>
+        <div id="combo-pill" class="combo-pill hidden"><span id="combo-text"></span><span id="combo-time"></span></div>
         <div id="overcharge-pill" class="buff-pill hidden">SOBRECÀRREGA</div>
       </div>
 
@@ -67,7 +68,7 @@
         <span id="emp-cd-text" class="touch-cd"></span>
       </button>
       <button type="button" id="btn-dash" class="touch-btn dash-btn" aria-label="Propulsor Dash">
-        <span class="touch-label">DASH</span>
+        <span class="touch-label">IMPULS</span>
         <span id="dash-cd-text" class="touch-cd"></span>
       </button>
     </div>
@@ -75,7 +76,7 @@
     <!-- INDICADORS INFERIORS D'ESCRIPTORI -->
     <div id="desktop-hints" class="desktop-hints">
       <span class="hint-chip" id="dash-hint"><kbd>Espai</kbd> Dash</span>
-      <span class="hint-chip" id="emp-hint"><kbd>E</kbd> EMP</span>
+      <span class="hint-chip" id="emp-hint"><kbd>E</kbd> <span id="emp-hint-status">EMP</span></span>
       <span class="hint-chip"><kbd>WASD</kbd> Moure</span>
       <span class="hint-chip"><kbd>P</kbd> Pausa</span>
     </div>
@@ -92,7 +93,17 @@
           <h1>NOVA</h1>
         </div>
       </div>
-      <p class="subtitle">Esquiva, recull cristalls d'energia, combina millores i derrota el Devorador d'Estrelles en partides de 3–5 minuts.</p>
+      <p class="subtitle">Recull cristalls, encadena baixes i prepara’t per derrotar el Devorador d’Estrelles.</p>
+
+      <fieldset class="mission-picker">
+        <legend class="section-label">Tria la missió</legend>
+        <div class="mission-grid">
+          <button type="button" class="mission-card" data-mission="quick" aria-pressed="true"><strong>Exprés</strong><small>4 onades</small></button>
+          <button type="button" class="mission-card" data-mission="classic" aria-pressed="false"><strong>Clàssic</strong><small>6 onades</small></button>
+          <button type="button" class="mission-card" data-mission="daily" aria-pressed="false"><strong>Repte diari</strong><small>Regla del dia</small></button>
+        </div>
+        <p id="mission-note" class="mission-note" aria-live="polite"></p>
+      </fieldset>
 
       <div class="ship-section">
         <span class="section-label">Tria la teva nau</span>
@@ -136,7 +147,8 @@
         <button type="button" id="btn-play" class="btn-primary">Jugar ara</button>
         <button type="button" id="btn-menu-mute" class="btn-secondary" aria-label="Activar o silenciar so">So: Activat</button>
       </div>
-      <p class="controls-note">Ordinador: WASD/Fletxes · Espai (Dash) · E (EMP) &nbsp;|&nbsp; Mòbil: arrossega per moure't · tret automàtic</p>
+      <p class="controls-note"><span class="keyboard-note">WASD o fletxes per moure’t · Espai per esquivar · E per activar l’EMP</span><span class="touch-note">Arrossega en qualsevol punt lliure per moure’t. La nau dispara sola. Prem Impuls per esquivar.</span></p>
+      <button type="button" class="hand-toggle btn-ghost" data-hand-toggle hidden></button>
     </div>
   </div>
 
@@ -146,6 +158,7 @@
       <p class="eyebrow">NIVELL <span id="levelup-lvl">2</span></p>
       <h2 id="levelup-title">Tria una millora</h2>
       <div id="upgrade-grid" class="upgrade-grid"></div>
+      <button type="button" id="btn-reroll" class="btn-ghost reroll">Canviar les opcions · 1 cop per partida</button>
     </div>
   </div>
 
@@ -156,6 +169,7 @@
       <p id="pause-summary" class="subtitle"></p>
       <div class="stack-actions">
         <button type="button" id="btn-resume" class="btn-primary">Continuar</button>
+        <button type="button" class="hand-toggle btn-ghost" data-hand-toggle hidden></button>
         <button type="button" id="btn-restart-pause" class="btn-secondary">Reiniciar partida</button>
         <button type="button" id="btn-home-pause" class="btn-ghost">Menú principal</button>
       </div>
@@ -167,6 +181,7 @@
     <div class="panel compact-panel">
       <p class="eyebrow" id="end-eyebrow">MISSIÓ ACABADA</p>
       <h2 id="end-title">Nau destruïda</h2>
+      <p id="end-extra" class="subtitle"></p>
       <p id="end-new-record" class="record-badge hidden">NOU RÈCORD!</p>
       <div class="stats-strip end-stats">
         <div><strong id="end-score">0</strong><span>Punts</span></div>
@@ -183,6 +198,6 @@
   </div>
 
   <script src="audio.js"></script>
-  <script src="game.js"></script>
+  <script src="game.js?v=2"></script>
 </body>
 </html>
