@@ -705,9 +705,9 @@
         </a>
       </li>
 
-      <!-- VORTEX (sempre al final, en millora amb Astra) -->
+      <!-- VORTEX (sempre al final) -->
       <li class="catalog-last" data-platform="desktop" data-genre="accio">
-        <a id="shangri-frontier-card" class="card shangri" href="https://arcaro123.github.io/Shangri-la-Frontier/" target="_blank" rel="noopener" aria-label="Jugar a Vortex en una pestanya nova" data-desktop-only="Vortex">
+        <a id="shangri-frontier-card" class="card shangri" href="https://arcaro123.github.io/Shangri-la-Frontier/phaser/" target="_blank" rel="noopener" aria-label="Jugar a Vortex en una pestanya nova" data-desktop-only="Vortex">
           <div class="cover">
             <div class="badges">
               <span class="desktop-only-mark" title="Només per a ordinador"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8"/></svg><span>Ordinador</span></span>
@@ -716,8 +716,8 @@
             <span class="name">Vortex</span>
           </div>
           <div class="info">
-            <span class="genre">???</span>
-            <p>Tothom pot entrar. No tothom en sortirà.</p>
+            <span class="genre">Acció · Plataformes</span>
+            <p>Explora 8 biomes amb 2 mapes cadascun, camins bifurcats i combats contra guardians.</p>
             <span class="play">Jugar ara <span aria-hidden="true">↗</span></span>
           </div>
         </a>
@@ -848,7 +848,7 @@
     new MutationObserver(pinLast).observe(grid, { childList: true });
   }
   if (card.classList.contains("updating") || card.tagName !== "A") return;
-  const root = "https://arcaro123.github.io/Shangri-la-Frontier/";
+  const root = "https://arcaro123.github.io/Shangri-la-Frontier/phaser/";
   function refreshLink() { if (!card.classList.contains("desktop-blocked")) card.href = root + "?v=" + Date.now(); }
   refreshLink();
   card.addEventListener("pointerdown", refreshLink);

@@ -12,7 +12,7 @@ Portal web de jocs jugables directament al navegador: **[https://arcaro123.githu
 - **Kronos** (`arcaro123.github.io/CORONA-CEGA/`) — Joc d'estratègia i deducció (v1.9).
 - **KINGDOM LEGACY** (`crownbound/`) — Gestió i fantasia medieval (v0.31.5, ordinador).
 - **PokemonQuest** — Aventura i plataformes *(actualització en desenvolupament)*.
-- **Vortex** (`arcaro123.github.io/Shangri-la-Frontier/`) — *(ordinador)*.
+- **Vortex** (`arcaro123.github.io/Shangri-la-Frontier/phaser/`) — *(ordinador)*.
 
 ## Estructura d'aquest repositori
 - `index.html` — Pàgina principal del portal (filtres, previsualització social Open Graph i detecció de dispositiu).
