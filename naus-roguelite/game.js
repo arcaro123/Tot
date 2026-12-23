@@ -58,8 +58,114 @@
   const MISSIONS = {
     quick: { name: "Exprés", duration: 26, waves: 4, bossHp: 1120 },
     classic: { name: "Clàssic", duration: 32, waves: 6, bossHp: 1650 },
+    sectors: { name: "Sectors", duration: 28, waves: 5, bossHp: 1470 },
     daily: { name: "Repte diari", duration: 27, waves: 5, bossHp: 1380 }
   };
+  const SECTORS = [
+    { type: "supply", label: "Balisa de subministraments", hint: "Vola fins a la balisa blava" },
+    { type: "ion", label: "Tempesta iònica", hint: "Surt dels cercles abans que s’encenguin" },
+    { type: "hunter", label: "Caça de l’elit", hint: "Derrota l’enemic marcat" },
+    { type: "ion", label: "Tempesta doble", hint: "Esquiva les descàrregues superposades" }
+  ];
+  let sector = null, sectorTime = 0, sectorObjects = [], sectorGoals = 0;
+  const sectorHud = $("sector-pill");
+  const waveProgress = $("wave-progress");
+  function resetSector() {
+    sector = mission === MISSIONS.sectors && !endless ? (SECTORS[wave - 1] ?? null) : null;
+    sectorTime = sector?.type === "supply" ? 7 : sector?.type === "ion" ? 4 : 9;
+    sectorObjects = [];
+    syncSector();
+  }
+  function syncSector() {
+    sectorHud.hidden = !sector;
+    if (sector) sectorHud.textContent = sector.label;
+  }
+  function sectorReward(x, y, msg, points) {
+    score += points;
+    sectorGoals++;
+    floatText(x, y - 16, msg, "#7dd3fc");
+    A.click();
+  }
+  function placeSectorObject(type, x, y, r, warmup, life) {
+    sectorObjects.push({ type, x: x / W, y: y / H, r, age: 0, warmup, life, spent: false });
+  }
+  function updateSector(dt) {
+    if (!sector) return;
+    if (Number.isFinite(sectorTime)) {
+      sectorTime -= dt;
+      if (sectorTime <= 0) {
+        const col = player.x < W / 2 ? .72 : .28;
+        const row = player.y < H / 2 ? .66 : .39;
+        if (sector.type === "supply") {
+          placeSectorObject("supply", W * col, H * row, 31, 0, 13);
+          sectorTime = Infinity;
+        } else if (sector.type === "ion") {
+          const r = Math.max(43, Math.min(93, Math.min(W, H) * .17));
+          placeSectorObject("ion", player.x, player.y, r, 1.65, 2.45);
+          if (wave === 4) placeSectorObject("ion", W * col, H * row, r * .93, 2.15, 2.95);
+          sectorTime = wave === 4 ? 4.8 : 5.6;
+        } else {
+          spawnEnemy("cruiser");
+          const elite = enemies.at(-1);
+          elite.elite = true;
+          elite.sectorHunter = true;
+          elite.color = "#facc15";
+          elite.hp = elite.maxHp = Math.round(elite.hp * 1.12);
+          sectorTime = Infinity;
+        }
+      }
+    }
+    for (const mark of sectorObjects) {
+      mark.age += dt;
+      if (mark.spent || mark.age >= mark.life) continue;
+      const x = mark.x * W, y = mark.y * H;
+      const inside = (x - player.x) ** 2 + (y - player.y) ** 2 < (mark.r + 10) ** 2;
+      if (mark.type === "supply" && inside) {
+        mark.spent = true;
+        player.hp = Math.min(player.maxHp, player.hp + 10);
+        sectorReward(x, y, "BALISA +350", 350);
+        gainXp(18);
+      } else if (mark.type === "ion" && mark.age >= mark.warmup) {
+        // At most one hit per pulse. Guard damage without preventing another zone from warning.
+        if (inside && !mark.hit && player.invuln <= 0 && player.dashTime <= 0) {
+          mark.hit = true;
+          damagePlayer(13);
+        }
+        if (!mark.checked) {
+          mark.checked = true;
+          if (!inside) {
+            score += 30;
+          }
+        }
+      }
+    }
+    sectorObjects = sectorObjects.filter(mark => !mark.spent && mark.age < mark.life);
+  }
+  function drawSectors() {
+    for (const mark of sectorObjects) {
+      const x = mark.x * W, y = mark.y * H, phase = mark.warmup ? Math.min(1, mark.age / mark.warmup) : 1;
+      const live = mark.type === "ion" && phase === 1;
+      const color = mark.type === "supply" ? "#7dd3fc" : live ? "#fb7185" : "#fbbf24";
+      ctx.save();
+      ctx.strokeStyle = ctx.fillStyle = color;
+      ctx.globalAlpha = live ? .32 : .10;
+      ctx.beginPath(); ctx.arc(x, y, mark.r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = .9;
+      ctx.lineWidth = live ? 4 : 2;
+      if (!live) ctx.setLineDash(mark.type === "supply" ? [7, 5] : [4, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (mark.type === "ion" && !live) {
+        ctx.beginPath(); ctx.arc(x, y, mark.r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * phase); ctx.stroke();
+      }
+      if (mark.type === "supply") {
+        ctx.beginPath();
+        ctx.moveTo(x, y - 11);ctx.lineTo(x + 10, y);ctx.lineTo(x, y + 11);ctx.lineTo(x - 10, y);
+        ctx.closePath();ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
   const DAILY_RULES = [
     { name: "Camp magnètic", hint: "Més abast per recollir cristalls, però les naus enemigues són més ràpides.",
       apply: p => { p.magnet *= 1.65; }, enemySpeed: 1.14 },
@@ -86,6 +192,7 @@
     const hints = {
       quick: "Tres onades curtes i el cap final. Ideal per a una partida ràpida.",
       classic: "Cinc onades i el cap final. El recorregut original de NOVA.",
+      sectors: "Recull la balisa, evita tempestes i caça una elit abans del Devorador. Rècord: " + (stats.sectorBest ?? 0).toLocaleString("ca-ES") + ".",
       daily: `${rule.name} · ${rule.hint} Rècord d’avui: ${dailyBest.toLocaleString("ca-ES")}.`
     };
     document.querySelectorAll("[data-mission]").forEach(b =>
@@ -371,6 +478,8 @@
     const dist = Math.hypot(dx, dy);
     if (dist > 5) {
       const mag = Math.min(1, (dist - 5) / (maxR - 5));
+      // Floating thumbstick: after a long swipe, a short reversal moves immediately.
+      if (dist > maxR) joyOrigin = { x: joyCurr.x - dx / dist * maxR, y: joyCurr.y - dy / dist * maxR };
       joyVec = { x: (dx / dist) * mag, y: (dy / dist) * mag };
     } else {
       joyVec = { x: 0, y: 0 };
@@ -499,6 +608,8 @@
     clearInput();
 
     mode = "playing";
+    sectorGoals = 0;
+    resetSector();
     startScreen.classList.add("hidden");
     levelupScreen.classList.add("hidden");
     pauseScreen.classList.add("hidden");
@@ -508,7 +619,7 @@
     hud.setAttribute("aria-hidden", "false");
     syncControls();
 
-    showBanner(runRule ? runRule.name.toLocaleUpperCase("ca-ES") : "ONADA 1 · INICI", 1.8);
+    showBanner(sector?.hint || (runRule ? runRule.name.toLocaleUpperCase("ca-ES") : "ONADA 1 · INICI"), 2.4);
     updateHud();
   }
 
@@ -707,6 +818,7 @@
         floatText(e.x, e.y - 20, `RATXA ×${bonus}`, "#c4b5fd");
       }
       if (e.elite) {
+        if (e.sectorHunter && sector?.type === "hunter") sectorReward(e.x, e.y, "OBJECTIU +300", 300);
         score += 250;
         floatText(e.x, e.y - 24, "+250 · ELIT", "#fbbf24");
         pickups.push({ x: Math.max(20, Math.min(W - 20, e.x)), y: Math.max(20, Math.min(H - 20, e.y)),
@@ -862,14 +974,15 @@
   function advanceWave() {
     wave += 1;
     waveTimer = mission.duration;
+    resetSector();
     if (wave === mission.waves && !endless) {
       spawnBoss();
     } else if (endless && wave % 4 === 0) {
       spawnBoss();
     } else {
-      const eliteWave = wave >= 3 && wave % 2 === 1;
-      showBanner(eliteWave ? `ONADA ${wave} · ENEMIC D’ELIT`
-        : `ONADA ${wave}${endless ? " · INFINIT" : ` / ${mission.waves}`}`, 1.9);
+      const eliteWave = !sector && wave >= 3 && wave % 2 === 1;
+      showBanner(sector?.hint || (eliteWave ? `ONADA ${wave} · ENEMIC D’ELIT`
+        : `ONADA ${wave}${endless ? " · INFINIT" : ` / ${mission.waves}`}`), 2.2);
       if (eliteWave) {
         spawnEnemy("cruiser");
         const elite = enemies[enemies.length - 1];
@@ -888,9 +1001,11 @@
     clearInput();
     mode = "ended";
     const dailyBest = stats.daily?.day === runDay ? stats.daily.score : 0;
-    const isNewRecord = score > (runDay === null || endless ? stats.bestScore : dailyBest);
+    const sectorRun = mission === MISSIONS.sectors;
+    const isNewRecord = score > (sectorRun ? (stats.sectorBest ?? 0) : runDay === null || endless ? stats.bestScore : dailyBest);
+    if (sectorRun) stats.sectorBest = Math.max(score, stats.sectorBest ?? 0);
     if (runDay !== null && !endless) stats.daily = { day: runDay, score: Math.max(score, dailyBest) };
-    stats.bestScore = Math.max(stats.bestScore, score);
+    if (!sectorRun) stats.bestScore = Math.max(stats.bestScore, score);
     stats.bestWave = Math.max(stats.bestWave, wave);
     stats.totalKills += kills - creditedKills;
     creditedKills = kills;
@@ -905,7 +1020,7 @@
     $("end-wave").textContent = String(wave);
     $("end-kills").textContent = String(kills);
     $("end-time").textContent = fmtTime(runTime);
-    $("end-extra").textContent = `${mission.name} · Millor ratxa: ${bestCombo} ${bestCombo === 1 ? "baixa" : "baixes"}`;
+    $("end-extra").textContent = `${mission.name} · Millor ratxa: ${bestCombo} ${bestCombo === 1 ? "baixa" : "baixes"}${mission === MISSIONS.sectors ? " · Objectius: " + sectorGoals + "/2" : ""}`;
     $("btn-endless").classList.toggle("hidden", !victory);
 
     if (victory) A.victory();
@@ -1126,6 +1241,9 @@
 
     player.x = Math.max(24, Math.min(W - 24, player.x + player.vx * dt));
     player.y = Math.max(24, Math.min(H - 24, player.y + player.vy * dt));
+
+    updateSector(dt);
+    if (mode !== "playing") return;
 
     // Angle d'apunt
     if (autoAim) {
@@ -1407,7 +1525,8 @@
     lvlLabel.textContent = `NV ${player.lvl}`;
     xpFill.style.width = `${Math.min(100, (player.xp / player.xpNext) * 100)}%`;
     waveText.textContent = endless ? `ONADA ${wave} · INF` : `ONADA ${wave} / ${mission.waves}`;
-    waveTimerEl.textContent = boss ? "CAP!" : fmtTime(waveTimer);
+    waveTimerEl.textContent = boss ? "CAP!" : fmtTime(Math.ceil(waveTimer));
+    waveProgress.style.transform = "scaleX(" + (boss ? Math.max(0, boss.hp / boss.maxHp) : Math.max(0, waveTimer / mission.duration)) + ")";
     scoreText.textContent = score.toLocaleString("ca-ES");
     killsText.textContent = `${kills} ${kills === 1 ? "baixa" : "baixes"}`;
     overchargePill.classList.toggle("hidden", player.overcharge <= 0);
@@ -1423,6 +1542,7 @@
     empHint.classList.toggle("ready", player.empLvl > 0 && player.empCd <= 0);
     $("emp-hint-status").textContent = player.empLvl > 0 ? "EMP" : "EMP (bloq.)";
 
+    btnDash.style.setProperty("--charge", String(1 - player.dashCd / player.dashMaxCd));
     btnDash.classList.toggle("cooldown", player.dashCd > 0);
     btnDash.setAttribute("aria-disabled", String(player.dashCd > 0));
     btnEmp.hidden = player.empLvl <= 0;
@@ -1482,6 +1602,8 @@
       }
     }
     ctx.globalAlpha = 1;
+
+    drawSectors();
 
     // Anells EMP
     for (const r of empRings) {

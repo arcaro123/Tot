@@ -733,3 +733,37 @@ h2 {
   .panel, .buff-pill, .banner { animation: none; }
   .ship-card, .upgrade-card, .icon-btn, .btn-primary { transition: none; }
 }
+
+/* Sector information is compact enough to leave the centre of play clear. */
+.mission-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mission-new:not([aria-pressed="true"]) { border-color: #7262a8; background: #232146; }
+.wave-badge { position: relative; overflow: hidden; padding-bottom: 7px; }
+#wave-progress {
+  position: absolute; inset: auto 0 0; height: 3px; background: #67e8f9;
+  transform-origin: left center; pointer-events: none;
+}
+.sector-pill {
+  max-width: 100%; padding: 3px 7px; border: 1px solid #6d64a2; border-radius: 6px;
+  background: #161333f5; color: #ddd6fe; text-align: center;
+  font-size: .72rem; line-height: 1.15; font-weight: 750;
+}
+.sector-pill[hidden] { display: none; }
+.nova-touch .dash-btn.cooldown {
+  opacity: .8;
+  background:
+    linear-gradient(#151b2fee, #151b2fee) padding-box,
+    conic-gradient(#67e8f9 calc(var(--charge, 0) * 1turn), #354369 0) border-box;
+  border-color: transparent;
+}
+@media (max-width: 680px) {
+  .mission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mission-card { min-height: 44px; }
+  .mission-card strong { font-size: .82rem; }
+  .mission-note { line-height: 1.35; }
+  .nova-touch .wave-badge { padding-bottom: 7px; }
+  .nova-touch .sector-pill { max-width: 113px; font-size: .63rem; }
+}
+@media (max-width: 350px) {
+  .nova-touch .hud-top { grid-template-columns: minmax(60px, 1fr) max-content minmax(90px, auto); }
+  .nova-touch .sector-pill { max-width: 90px; }
+}
