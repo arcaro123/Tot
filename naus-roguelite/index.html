@@ -7,7 +7,7 @@
 <meta name="description" content="Sobreviu a onades espacials, millora la teva nau i derrota el Devorador d'Estrelles. Juga directament al navegador des de mòbil o ordinador.">
 <meta name="theme-color" content="#070a18">
 <link rel="icon" type="image/jpeg" href="../img/nova-cover.jpg">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <canvas id="game-canvas" aria-label="Camp de batalla espacial de NOVA"></canvas>
@@ -60,6 +60,11 @@
     </div>
 
     <!-- AVÍS D'ONADA / CAP -->
+
+    <aside id="mission-radio" class="mission-radio" role="status" hidden>
+      <strong id="radio-source"></strong>
+      <span id="radio-line"></span>
+    </aside>
     <div id="banner" class="banner hidden" aria-live="polite"></div>
 
     <!-- CONTROLS TÀCTILS (mòbil / tauleta) -->
@@ -101,7 +106,7 @@
         <div class="mission-grid">
           <button type="button" class="mission-card" data-mission="quick" aria-pressed="true"><strong>Exprés</strong><small>4 onades</small></button>
           <button type="button" class="mission-card" data-mission="classic" aria-pressed="false"><strong>Clàssic</strong><small>6 onades</small></button>
-          <button type="button" class="mission-card mission-new" data-mission="sectors" aria-pressed="false"><strong>Sectors</strong><small>5 onades · Nova</small></button>
+          <button type="button" class="mission-card mission-new" data-mission="sectors" aria-pressed="false"><strong>Sectors</strong><small>5 onades · Història</small></button>
           <button type="button" class="mission-card" data-mission="daily" aria-pressed="false"><strong>Repte diari</strong><small>Regla del dia</small></button>
         </div>
         <p id="mission-note" class="mission-note" aria-live="polite"></p>
@@ -183,6 +188,7 @@
     <div class="panel compact-panel">
       <p class="eyebrow" id="end-eyebrow">MISSIÓ ACABADA</p>
       <h2 id="end-title">Nau destruïda</h2>
+      <p id="end-story" class="end-story" hidden></p>
       <p id="end-extra" class="subtitle"></p>
       <p id="end-new-record" class="record-badge hidden">NOU RÈCORD!</p>
       <div class="stats-strip end-stats">
@@ -200,6 +206,6 @@
   </div>
 
   <script src="audio.js"></script>
-  <script src="game.js?v=3"></script>
+  <script src="game.js?v=4"></script>
 </body>
 </html>

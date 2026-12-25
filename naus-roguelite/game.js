@@ -68,6 +68,24 @@
     { type: "ion", label: "Tempesta doble", hint: "Esquiva les descàrregues superposades" }
   ];
   let sector = null, sectorTime = 0, sectorObjects = [], sectorGoals = 0;
+  const SECTOR_STORY = [
+    ["RESSÒ · CEMENTIRI DE NAUS", "NOVA, som els últims supervivents. Segueix la nostra balisa blava."],
+    ["RESSÒ · TEMPESTA IÒNICA", "La tempesta ens ha tallat el pas. Troba una sortida entre les descàrregues."],
+    ["RESSÒ · SENYAL INTERCEPTAT", "Una nau d’elit vigila el corredor. Si cau, podrem avançar."],
+    ["RESSÒ · ÚLTIM TRAM", "La flota és a tocar. El Devorador també ens ha trobat."],
+    ["RESSÒ · CONTACTE", "És el Devorador. Aguanta’l aquí mentre travessem el corredor."]
+  ];
+  const radio = $("mission-radio");
+  let radioTimer = 0;
+  function showSectorStory() {
+    const beat = mission === MISSIONS.sectors && !endless ? SECTOR_STORY[wave - 1] : null;
+    radioTimer = beat ? 7 : 0;
+    radio.hidden = !beat;
+    if (beat) {
+      $("radio-source").textContent = beat[0];
+      $("radio-line").textContent = beat[1];
+    }
+  }
   const sectorHud = $("sector-pill");
   const waveProgress = $("wave-progress");
   function resetSector() {
@@ -75,6 +93,7 @@
     sectorTime = sector?.type === "supply" ? 7 : sector?.type === "ion" ? 4 : 9;
     sectorObjects = [];
     syncSector();
+    showSectorStory();
   }
   function syncSector() {
     sectorHud.hidden = !sector;
@@ -192,7 +211,7 @@
     const hints = {
       quick: "Tres onades curtes i el cap final. Ideal per a una partida ràpida.",
       classic: "Cinc onades i el cap final. El recorregut original de NOVA.",
-      sectors: "Recull la balisa, evita tempestes i caça una elit abans del Devorador. Rècord: " + (stats.sectorBest ?? 0).toLocaleString("ca-ES") + ".",
+      sectors: "La flota Ressò ha quedat atrapada darrere un cementiri de naus. Obre-li pas abans que arribi el Devorador. Rècord: " + (stats.sectorBest ?? 0).toLocaleString("ca-ES") + ".",
       daily: `${rule.name} · ${rule.hint} Rècord d’avui: ${dailyBest.toLocaleString("ca-ES")}.`
     };
     document.querySelectorAll("[data-mission]").forEach(b =>
@@ -646,6 +665,7 @@
   function goHome() {
     clearInput();
     mode = "menu";
+    radio.hidden = true;
     hud.classList.add("hidden");
     pauseScreen.classList.add("hidden");
     endScreen.classList.add("hidden");
@@ -1002,6 +1022,12 @@
     mode = "ended";
     const dailyBest = stats.daily?.day === runDay ? stats.daily.score : 0;
     const sectorRun = mission === MISSIONS.sectors;
+    const story = $("end-story");
+    story.hidden = !sectorRun || endless;
+    story.textContent = victory
+      ? "Ressò a NOVA: Tota la flota ha passat. Ens has obert camí."
+      : "Ressò a NOVA: Hem perdut el senyal. La flota continua atrapada.";
+    radio.hidden = true;
     const isNewRecord = score > (sectorRun ? (stats.sectorBest ?? 0) : runDay === null || endless ? stats.bestScore : dailyBest);
     if (sectorRun) stats.sectorBest = Math.max(score, stats.sectorBest ?? 0);
     if (runDay !== null && !endless) stats.daily = { day: runDay, score: Math.max(score, dailyBest) };
@@ -1242,6 +1268,10 @@
     player.x = Math.max(24, Math.min(W - 24, player.x + player.vx * dt));
     player.y = Math.max(24, Math.min(H - 24, player.y + player.vy * dt));
 
+    if (radioTimer > 0) {
+      radioTimer -= dt;
+      if (radioTimer <= 0) radio.hidden = true;
+    }
     updateSector(dt);
     if (mode !== "playing") return;
 
@@ -1581,6 +1611,53 @@
 
   }
 
+  // Distant wrecks are scenery only. Timed independently of gameplay RNG.
+  const wrecks = [
+    [.09,.27,.11,-.38,0], [.83,.41,.13,.8,1], [.21,.66,.08,.28,2],
+    [.76,.77,.16,-.52,0], [.49,.52,.064,1.3,1], [.92,.18,.06,-1.2,2]
+  ];
+  const hulls = [
+    [[-54,-6],[-39,-17],[-12,-18],[-18,-35],[-5,-38],[16,-17],[29,-18],[21,-7],[39,-12],[56,-5],[38,11],[4,13],[-12,26],[-27,24],[-20,12],[-49,9]],
+    [[-54,-9],[-21,-19],[-6,-15],[13,-22],[33,-15],[49,-2],[27,10],[4,8],[-15,18],[-43,12]],
+    [[-46,-9],[-19,-26],[4,-23],[20,-10],[49,0],[32,11],[8,23],[-8,16],[-34,15]]
+  ];
+  function drawWreckField() {
+    const t = reduceMotion.matches ? 0 : runTime;
+    const horizon = Math.min(W, H);
+    ctx.save();
+    for (const [x,y,size,angle,kind] of wrecks) {
+      ctx.save();
+      const p = horizon * size / 65;
+      ctx.translate(W*x + 7*Math.sin(t*.12+y*9), H*y + 5*Math.sin(t*.16+x*8));
+      ctx.rotate(angle + .08*Math.sin(t*.07+x*8));
+      ctx.scale(p,p);
+      ctx.beginPath();
+      hulls[kind].forEach(([a,b],i) => i ? ctx.lineTo(a,b) : ctx.moveTo(a,b));
+      ctx.closePath();
+      ctx.fillStyle = ["#202a40","#262a3b","#212b43"][kind];
+      ctx.fill();
+      ctx.strokeStyle = "#3e4c65";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = "#131a2c";
+      ctx.fillRect(-39,-5,37,8);
+      ctx.fillRect(8,-7,14,7);
+      ctx.strokeStyle = "#4b4552";
+      ctx.beginPath();
+      ctx.moveTo(-44,-6); ctx.lineTo(-26,-12); ctx.lineTo(-10,-13);
+      ctx.moveTo(6,5); ctx.lineTo(24,7); ctx.lineTo(42,0);
+      ctx.stroke();
+      ctx.fillStyle = "#644c48";
+      ctx.fillRect(-32,-2,4,2);
+      ctx.fillRect(-23,-2,4,2);
+      ctx.fillStyle = "#2d384e";
+      ctx.fillRect(49,12,8,4);
+      ctx.fillRect(57,21,3,3);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
     if (!reduceMotion.matches && shake > 0.2) {
@@ -1603,6 +1680,7 @@
     }
     ctx.globalAlpha = 1;
 
+    if (mission === MISSIONS.sectors && wave === 1 && !endless && mode !== "menu") drawWreckField();
     drawSectors();
 
     // Anells EMP

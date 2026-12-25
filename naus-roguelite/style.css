@@ -767,3 +767,23 @@ h2 {
   .nova-touch .hud-top { grid-template-columns: minmax(60px, 1fr) max-content minmax(90px, auto); }
   .nova-touch .sector-pill { max-width: 90px; }
 }
+
+/* Text-only radio from Ressò, kept out of the flight controls. */
+.mission-radio {
+  align-self: center; margin: 8px 0 0;
+  width: min(390px, calc(100% - 24px));
+  padding: 8px 11px; border: 1px solid #405774; border-left: 3px solid #7ad8ed;
+  background: #101927f2; color: #e2efff; border-radius: 6px; pointer-events: none;
+  box-shadow: 0 4px 19px #03081673; text-align: left;
+  font-size: .79rem; line-height: 1.3;
+}
+.mission-radio:not([hidden]) + .banner {
+  position: static; transform: none; align-self: center; margin-top: 6px;
+  padding: 5px 12px; max-width: 100%; white-space: normal; font-size: .75rem;
+}
+.mission-radio[hidden], .end-story[hidden] { display: none; }
+.mission-radio strong { display: block; color: #8be5f5; letter-spacing: .10em; font-size: .66rem; margin-bottom: 3px; }
+.end-story { color: #a7e8f3; font-size: .94rem; margin: .4rem 0; }
+@media (orientation: landscape) and (max-height: 490px) {
+  .mission-radio { width: min(310px, calc(100% - 20px)); }
+}
