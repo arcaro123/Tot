@@ -549,15 +549,59 @@
     .controls, .changelog { max-width: 800px; }
   }
 
-  @media (max-width: 560px) {
+  /* Catàleg compacte: dues fitxes per fila en vertical, tres en horitzontal. */
+  @media (max-width: 640px), (max-width: 950px) and (orientation: landscape) and (hover: none) {
+    header { padding: 14px 14px 12px; }
+    .portal-brand-logo { width: 52px; margin-bottom: 5px; }
+    h1 { font-size: clamp(1.45rem, 5vw, 2rem); }
+    .bar { width: 44px; height: 3px; margin: 8px auto; }
+    header p { font-size: .82rem; max-width: 34ch; }
+
+    .controls, .changelog { padding-inline: 12px; }
+    .controls { gap: 5px; margin-bottom: 12px; }
+    .filters { gap: 4px 6px; }
+    .chip { font-size: .78rem; min-height: 36px; padding: 5px 10px; }
+    .catalog-count { font-size: .75rem; }
+
     .grid {
-      grid-template-columns: minmax(0, 1fr);
-      max-width: 400px;
-      padding: 0 16px 36px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 0 12px 24px;
     }
-    .controls, .changelog { max-width: 400px; padding: 0 16px; }
-    .cover { aspect-ratio: 5 / 4; }
-    .name { font-size: 1.4rem; }
+    .card { border-radius: 14px; outline-offset: 2px; }
+    .cover { aspect-ratio: 4 / 3; }
+    .card .name {
+      font-size: clamp(.85rem, 3.65vw, 1.15rem);
+      line-height: 1.12;
+      padding: 22% 5% 7%;
+      background: linear-gradient(to top, #130e09f2, #130e096f 65%, transparent);
+    }
+    .badges { top: 6px; left: 6px; right: 6px; gap: 4px; }
+    .badge { font-size: .57rem; padding: 4px 6px; }
+    .desktop-only-mark { padding: 3px 4px; }
+    .desktop-only-mark span { display: none; }
+
+    .info { padding: 7px; gap: 5px; }
+    .genre { font-size: .64rem; line-height: 1.2; letter-spacing: .035em; }
+    .shangri .genre { letter-spacing: .035em; }
+    .info p { display: none; }
+    .play {
+      min-height: 44px;
+      padding: 6px 7px;
+      gap: 4px;
+      border-radius: 7px;
+      font-size: .75rem;
+      line-height: 1.2;
+    }
+    .play svg { flex: 0 0 15px; width: 15px; height: 15px; }
+  }
+
+  @media (min-width: 641px) and (max-width: 950px) and (orientation: landscape) and (hover: none) {
+    header { padding-block: 9px; }
+    .portal-brand-logo { width: 36px; margin-bottom: 3px; }
+    header p { display: none; }
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cover { aspect-ratio: 2 / 1; }
   }
 
   @media (prefers-reduced-motion: reduce) {
