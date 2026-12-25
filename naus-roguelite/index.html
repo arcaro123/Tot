@@ -7,7 +7,7 @@
 <meta name="description" content="Sobreviu a onades espacials, millora la teva nau i derrota el Devorador d'Estrelles. Juga directament al navegador des de mòbil o ordinador.">
 <meta name="theme-color" content="#070a18">
 <link rel="icon" type="image/jpeg" href="../img/nova-cover.jpg">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <canvas id="game-canvas" aria-label="Camp de batalla espacial de NOVA"></canvas>
@@ -83,7 +83,7 @@
     <div id="desktop-hints" class="desktop-hints">
       <span class="hint-chip" id="dash-hint"><kbd>Espai</kbd> Dash</span>
       <span class="hint-chip" id="emp-hint"><kbd>E</kbd> <span id="emp-hint-status">EMP</span></span>
-      <span class="hint-chip"><kbd>WASD</kbd> Moure</span>
+      <span class="hint-chip"><kbd id="move-keys">← →</kbd> Moure</span>
       <span class="hint-chip"><kbd>P</kbd> Pausa</span>
     </div>
   </div>
@@ -102,15 +102,22 @@
       <p class="subtitle">Recull cristalls, encadena baixes i prepara’t per derrotar el Devorador d’Estrelles.</p>
 
       <fieldset class="mission-picker">
+        <legend class="section-label">Modalitat</legend>
+        <div class="gameplay-grid">
+          <button type="button" class="mission-card" data-gameplay="arcade" aria-pressed="true"><strong>Normal · Arcade</strong><small>Moviment horitzontal</small></button>
+          <button type="button" class="mission-card" data-gameplay="free" aria-pressed="false"><strong>Vol lliure</strong><small>Moviment en totes direccions</small></button>
+        </div>
+      </fieldset>
+      <fieldset id="free-missions" class="mission-picker" hidden>
         <legend class="section-label">Tria la missió</legend>
         <div class="mission-grid">
           <button type="button" class="mission-card" data-mission="quick" aria-pressed="true"><strong>Exprés</strong><small>4 onades</small></button>
-          <button type="button" class="mission-card" data-mission="classic" aria-pressed="false"><strong>Clàssic</strong><small>6 onades</small></button>
+          <button type="button" class="mission-card" data-mission="classic" aria-pressed="false"><strong>Onades</strong><small>6 onades</small></button>
           <button type="button" class="mission-card mission-new" data-mission="sectors" aria-pressed="false"><strong>Sectors</strong><small>5 onades · Història</small></button>
           <button type="button" class="mission-card" data-mission="daily" aria-pressed="false"><strong>Repte diari</strong><small>Regla del dia</small></button>
         </div>
-        <p id="mission-note" class="mission-note" aria-live="polite"></p>
       </fieldset>
+      <p id="mission-note" class="mission-note gameplay-note" aria-live="polite"></p>
 
       <fieldset class="difficulty-picker">
         <legend class="section-label">Dificultat</legend>
@@ -197,6 +204,6 @@
 
   <script src="audio.js"></script>
   <script src="fleet-art.js?v=5"></script>
-  <script src="game.js?v=6"></script>
+  <script src="game.js?v=7"></script>
 </body>
 </html>

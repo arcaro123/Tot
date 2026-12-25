@@ -64,14 +64,14 @@
     const saved = JSON.parse(localStorage.getItem(FLEET_KEY) || "{}");
     fleet.credits = earnedNumber(saved.credits);
     if (Array.isArray(saved.owned)) fleet.owned.push(...Object.keys(shipPrices).filter(id => saved.owned.includes(id)));
-    for (const key of ["easy", "hard"]) {
+    for (const key of ["normal", "easy", "hard"]) {
       fleet.records[key] = {};
-      for (const mission of ["quick", "classic", "sectors"]) {
+      for (const mission of ["arcade", "quick", "classic", "sectors"]) {
         fleet.records[key][mission] = earnedNumber(saved.records?.[key]?.[mission]);
       }
     }
   } catch {}
-  for (const key of ["easy", "hard"]) fleet.records[key] ||= {};
+  for (const key of ["normal", "easy", "hard"]) fleet.records[key] ||= {};
   function saveFleet() {
     try { localStorage.setItem(FLEET_KEY, JSON.stringify(fleet)); return true; } catch { return false; }
   }
@@ -84,6 +84,7 @@
   let inspectedShipId = "falco";
   const difficulty = () => DIFFICULTIES[runDifficulty];
   const MISSIONS = {
+    arcade: { name: "Normal · Arcade", duration: 22, waves: 5, bossHp: 1120 },
     quick: { name: "Exprés", duration: 26, waves: 4, bossHp: 1120 },
     classic: { name: "Clàssic", duration: 32, waves: 6, bossHp: 1650 },
     sectors: { name: "Sectors", duration: 28, waves: 5, bossHp: 1470 },
@@ -168,7 +169,7 @@
     }
   }
   function updateMeteors(dt) {
-    if (runDay !== null) return; // Keep the daily hazard rules unchanged.
+    if (runDay !== null || isArcade()) return; // Keep the daily hazard rules unchanged.
     meteorClock -= dt;
     if (meteorClock <= 0) {
       if (meteors.length < 3) spawnMeteor();
@@ -322,8 +323,13 @@
     const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
     return { day, rule: DAILY_RULES[day % DAILY_RULES.length] };
   }
-  let selectedMission = "quick";
-  let mission = MISSIONS.quick;
+  let selectedGameplay = "arcade";
+  let freeMission = "quick";
+  let selectedMission = "arcade";
+  let mission = MISSIONS.arcade;
+  let formation = 0, arcadeHeading = 1;
+  const isArcade = () => mission === MISSIONS.arcade;
+  const arcadeY = () => Math.max(24, H - (touchActive ? Math.min(108, Math.max(96, H * .20)) : Math.min(72, Math.max(49, H * .145))));
   let runDay = null;
   let runRule = null;
   let dailyRefreshDay = null;
@@ -332,11 +338,22 @@
     dailyRefreshDay = day;
     const dailyBest = stats.daily?.day === day ? stats.daily.score : 0;
     const hints = {
+      arcade: "Quatre onades d’esquadrons i un cap final. Mou-te per la part inferior i dispara sempre cap amunt.",
       quick: "Tres onades curtes i el cap final. Ideal per a una partida ràpida.",
       classic: "Cinc onades i el cap final. El recorregut original de NOVA.",
       sectors: "La flota Ressò ha quedat atrapada darrere un cementiri de naus. Obre-li pas abans que arribi el Devorador. Rècord: " + (stats.sectorBest ?? 0).toLocaleString("ca-ES") + ".",
       daily: `${rule.name} · ${rule.hint} Rècord d’avui: ${dailyBest.toLocaleString("ca-ES")}.`
     };
+    document.querySelectorAll("[data-gameplay]").forEach(b =>
+      b.setAttribute("aria-pressed", String(b.dataset.gameplay === selectedGameplay)));
+    $("free-missions").hidden = selectedGameplay === "arcade";
+    const arcade = selectedGameplay === "arcade";
+    document.querySelector(".keyboard-note").textContent = arcade
+      ? "← → o A/D per moure’t · Dispar automàtic · Espai: Impuls · E: EMP"
+      : "WASD o fletxes per moure’t · Espai per esquivar · E per activar l’EMP";
+    document.querySelector(".touch-note").textContent = arcade
+      ? "Arrossega a esquerra o dreta. La nau dispara sola. Prem Impuls per esquivar."
+      : "Arrossega en qualsevol punt lliure per moure’t. La nau dispara sola. Prem Impuls per esquivar.";
     document.querySelectorAll("[data-mission]").forEach(b =>
       b.setAttribute("aria-pressed", String(b.dataset.mission === selectedMission)));
     $("mission-note").textContent = hints[selectedMission];
@@ -353,7 +370,7 @@
     const key = daily ? "normal" : selectedDifficulty;
     const best = daily
       ? (stats.daily?.day === dayInfo().day ? earnedNumber(stats.daily.score) : 0)
-      : key !== "normal" ? earnedNumber(fleet.records[key][selectedMission])
+      : key !== "normal" || selectedMission === "arcade" ? earnedNumber(fleet.records[key][selectedMission])
       : selectedMission === "sectors" ? earnedNumber(stats.sectorBest) : earnedNumber(stats.bestScore);
     $("stat-best").textContent = best.toLocaleString("ca-ES");
     $("stat-best-title").textContent = daily ? "Rècord diari" : "Rècord · " + DIFFICULTIES[key].name;
@@ -583,7 +600,7 @@
     paintBackdrop();
     if (player && (oldW !== W || oldH !== H)) {
       player.x = Math.min(W - 24, Math.max(24, player.x * W / Math.max(1, oldW)));
-      player.y = Math.min(H - 24, Math.max(24, player.y * H / Math.max(1, oldH)));
+      player.y = isArcade() ? arcadeY() : Math.min(H - 24, Math.max(24, player.y * H / Math.max(1, oldH)));
       clearInput();
     }
   }
@@ -725,7 +742,8 @@
     if (e.pointerId !== touchMoveId) return;
     joyCurr = { x: e.clientX, y: e.clientY };
     const dx = joyCurr.x - joyOrigin.x;
-    const dy = joyCurr.y - joyOrigin.y;
+    const dy = isArcade() ? 0 : joyCurr.y - joyOrigin.y;
+    if (isArcade()) { joyCurr.y = joyOrigin.y; if (Math.abs(dx) > 5) arcadeHeading = Math.sign(dx); }
     const maxR = 42;
     const dist = Math.hypot(dx, dy);
     if (dist > 5) {
@@ -775,7 +793,7 @@
       stroke: s.stroke,
       core: s.core,
       x: W / 2,
-      y: H * 0.62,
+      y: isArcade() ? arcadeY() : H * 0.62,
       vx: 0,
       vy: 0,
       angle: -Math.PI / 2,
@@ -832,7 +850,7 @@
     runRule = today?.rule ?? null;
     player = createPlayer(shipId);
     runRule?.apply(player);
-    if (mission === MISSIONS.quick) player.xpNext = 32;
+    if (mission === MISSIONS.quick || isArcade()) player.xpNext = 32;
     if (selectedMission !== "classic") player.invuln = 0.9;
     bullets = [];
     enemyBullets = [];
@@ -860,6 +878,8 @@
     upgradeChoices = [];
     hudTick = 0;
     spawnTimer = 0.5;
+    formation = 0;
+    arcadeHeading = 1;
     shake = 0;
     hitStop = 0;
     clearInput();
@@ -876,6 +896,8 @@
     bossHud.classList.add("hidden");
     hud.classList.remove("hidden");
     hud.setAttribute("aria-hidden", "false");
+    btnAim.hidden = isArcade();
+    $("move-keys").textContent = isArcade() ? "← →" : "WASD";
     syncControls();
 
     showBanner(sector?.hint || (runRule ? runRule.name.toLocaleUpperCase("ca-ES") : "ONADA 1 · INICI"), 2.4);
@@ -926,6 +948,11 @@
       if (keys.has("s") || keys.has("arrowdown")) dy += 1;
       if (keys.has("a") || keys.has("arrowleft")) dx -= 1;
       if (keys.has("d") || keys.has("arrowright")) dx += 1;
+    }
+    if (isArcade()) {
+      dx = Math.sign(dx) || arcadeHeading;
+      if ((player.x < 34 && dx < 0) || (player.x > W - 34 && dx > 0)) dx = -dx;
+      dy = 0;
     }
     const len = Math.hypot(dx, dy);
     if (len > 0.01) player.dashDir = { x: dx / len, y: dy / len };
@@ -984,7 +1011,8 @@
   }
 
   function spawnEnemy(type) {
-    const pos = randomEdgePos();
+    const pos = isArcade() ? { x: W / 2, y: -44 } : randomEdgePos();
+    const first = enemies.length;
     if (type === "scout") {
       enemies.push({
         type, x: pos.x, y: pos.y, vx: 0, vy: 0, r: 14,
@@ -1022,6 +1050,81 @@
         });
       }
     }
+    if (isArcade()) {
+      for (let i = first; i < enemies.length; i++) {
+        const e = enemies[i], j = i - first;
+        e.entryX = W / 2 + (enemies.length - first > 1 ? (j - 1.5) * 28 : 0);
+        e.x = e.entryX;
+        e.y = -44 - j * 20;
+        e.pathPhase = formation * 1.7;
+        e.pathAge = 0;
+        e.apex = .16 + (formation % 3) * .075;
+        if (type !== "cruiser") e.hp = e.maxHp = Math.ceil(e.hp * .86);
+      }
+    }
+  }
+
+  function spawnArcadeFormation() {
+    const n = formation++;
+    const count = boss ? 1 : wave >= 3 || n % 3 === 2 ? 3 : 2;
+    const types = wave === 1 ? ["scout", "rock", "scout"]
+      : wave === 2 ? ["scout", "shooter", "rock"] : ["scout", "shooter", "scout", "cruiser", "rock"];
+    const lanes = [[.22, .45, .68], [.78, .55, .32], [.50, .26, .74]];
+    for (let i = 0; i < count; i++) {
+      const type = types[(n + i) % types.length];
+      spawnEnemy(type);
+      const e = enemies[enemies.length - 1];
+      e.entryX = e.x = W * lanes[n % lanes.length][i];
+      e.y = -e.r - 10 - (n % 3 === 2 ? i * 18 : (i % 2) * 8);
+    }
+  }
+
+  function arcadeVolley(e, angles, speed, dmg, color) {
+    for (const offset of angles) {
+      enemyBullets.push({ x: e.x, y: e.y + e.r * .6,
+        vx: -Math.sin(offset) * speed, vy: Math.cos(offset) * speed, r: 6, dmg, color,
+        life: 1 + H / (speed * .6) });
+    }
+  }
+
+  function updateArcadeEnemy(e, dt) {
+    e.pathAge += dt;
+    const r = e.r + 9;
+    const sway = e.type === "scout" ? 36 : 18;
+    e.x = Math.min(W - r, Math.max(r, e.entryX + Math.sin(e.pathAge * 1.8) * sway));
+    const holdY = Math.max(60, arcadeY() * e.apex);
+    if (e.type === "rock") e.rot += e.rotSpeed * dt;
+    if (e.type === "shooter" || e.type === "cruiser") {
+      if (e.pathAge < 9 && e.y >= holdY) {
+        e.fireCd -= dt;
+        if (e.fireCd <= 0) {
+          e.fireCd = e.type === "cruiser" ? 2.7 : 2.15;
+          const aim = Math.atan2(e.x - player.x, Math.max(60, player.y - e.y));
+          arcadeVolley(e, e.type === "cruiser" ? [-.36, 0, .36] : [aim], 205, e.type === "cruiser" ? 16 : 12, "#e879f9");
+        }
+        return;
+      }
+    }
+    // A formation passes through once; it never pursues the player along the floor.
+    e.y += dt * Math.min(195, e.speed * .68 + H * .075);
+  }
+
+  function updateArcadeBoss(b, dt) {
+    const holdY = Math.max(60, Math.min(160, arcadeY() * .28));
+    if (b.y < holdY - 5) { b.y += Math.min(115 * dt, holdY - b.y); return; }
+    b.y += (holdY - b.y) * Math.min(1, dt * 2);
+    const targetX = W / 2 + Math.sin(runTime * .95) * Math.min(W * .29, 250);
+    b.x += (targetX - b.x) * Math.min(1, dt * 3);
+    b.timer -= dt;
+    if (b.timer > 0) return;
+    b.phase = (b.phase + 1) % 3;
+    const aim = Math.atan2(b.x - player.x, Math.max(60, player.y - b.y));
+    if (b.phase === 0) arcadeVolley(b, [aim - .19, aim + .19], 245, 16, "#ff5c5c");
+    else if (b.phase === 1) arcadeVolley(b, [-.62, -.31, 0, .31, .62], 193, 15, "#fbbf24");
+    else {
+      arcadeVolley(b, [-.45, 0, .45], 275, 17, "#e879f9");
+    }
+    b.timer = b.hp < b.maxHp * .42 ? 1.38 : 2.05;
   }
 
   function spawnBoss() {
@@ -1273,7 +1376,7 @@
     radio.hidden = true;
     const missionId = Object.keys(MISSIONS).find(id => MISSIONS[id] === mission);
     let isNewRecord;
-    if (runDifficulty === "normal") {
+    if (runDifficulty === "normal" && !isArcade()) {
       isNewRecord = score > (sectorRun ? earnedNumber(stats.sectorBest) : runDay === null || endless ? stats.bestScore : dailyBest);
       if (sectorRun) stats.sectorBest = Math.max(score, earnedNumber(stats.sectorBest));
       if (runDay !== null && !endless) stats.daily = { day: runDay, score: Math.max(score, dailyBest) };
@@ -1307,7 +1410,7 @@
     $("end-wave").textContent = String(wave);
     $("end-kills").textContent = String(kills);
     $("end-time").textContent = fmtTime(runTime);
-    $("end-extra").textContent = `${mission.name} · ${difficulty().name} · Millor ratxa: ${bestCombo} ${bestCombo === 1 ? "baixa" : "baixes"}${mission === MISSIONS.sectors ? " · Objectius: " + sectorGoals + "/2" : ""}`;
+    $("end-extra").textContent = `${isArcade() ? mission.name : "Vol lliure · " + (mission === MISSIONS.classic ? "Onades" : mission.name)} · ${difficulty().name} · Millor ratxa: ${bestCombo} ${bestCombo === 1 ? "baixa" : "baixes"}${mission === MISSIONS.sectors ? " · Objectius: " + sectorGoals + "/2" : ""}`;
     $("btn-endless").classList.toggle("hidden", !victory);
 
     if (victory) A.victory();
@@ -1336,7 +1439,7 @@
   function firePlayerWeapons(dt) {
     const rateMult = player.overcharge > 0 ? 1.85 : 1;
     player.fireTimer -= dt * rateMult;
-    if (player.fireTimer <= 0 && (enemies.length > 0 || !autoAim)) {
+    if (player.fireTimer <= 0 && (isArcade() || enemies.length > 0 || !autoAim)) {
       player.fireTimer = 1 / player.fireRate;
       const count = player.multiShot;
       const spread = Math.min(0.16, 0.1 + count * 0.012);
@@ -1354,7 +1457,7 @@
           dmg: player.damage,
           pierce: player.pierce,
           hits: new Set(),
-          life: 1.6,
+          life: isArcade() ? Math.max(1.6, (H + 100) / (player.projSpeed * .85)) : 1.6,
           color: player.overcharge > 0 ? "#ff9f1c" : "#ffc83a"
         });
       }
@@ -1476,9 +1579,11 @@
       const cap = boss ? 8 : Math.min(34, 10 + wave * 4);
       if (enemies.length < cap) {
         const rateBase = Math.max(0.45, 1.38 - wave * 0.12);
-        spawnTimer = (boss ? 2.2 : rateBase) * (runRule?.spawnRate ?? 1) * difficulty().spawn;
+        spawnTimer = (isArcade() ? (boss ? 4.3 : Math.max(1.5, 2.4 - wave * .19)) : boss ? 2.2 : rateBase) * (runRule?.spawnRate ?? 1) * difficulty().spawn;
         const r = Math.random();
-        if (wave === 1) {
+        if (isArcade()) {
+          spawnArcadeFormation();
+        } else if (wave === 1) {
           spawnEnemy(r < 0.72 ? "scout" : "rock");
         } else if (wave === 2) {
           spawnEnemy(r < 0.48 ? "scout" : r < 0.76 ? "rock" : "swarm");
@@ -1517,9 +1622,11 @@
         if (keys.has("s") || keys.has("arrowdown")) my += 1;
         if (keys.has("a") || keys.has("arrowleft")) mx -= 1;
         if (keys.has("d") || keys.has("arrowright")) mx += 1;
+        if (isArcade()) my = 0;
         const len = Math.hypot(mx, my);
         if (len > 1) { mx /= len; my /= len; }
       }
+      if (isArcade()) { my = 0; if (mx) arcadeHeading = Math.sign(mx); }
       const targetVx = mx * player.speed;
       const targetVy = my * player.speed;
       player.vx += (targetVx - player.vx) * Math.min(1, dt * 14);
@@ -1527,7 +1634,8 @@
     }
 
     player.x = Math.max(24, Math.min(W - 24, player.x + player.vx * dt));
-    player.y = Math.max(24, Math.min(H - 24, player.y + player.vy * dt));
+    if (isArcade()) { player.y = arcadeY(); player.vy = 0; }
+    else player.y = Math.max(24, Math.min(H - 24, player.y + player.vy * dt));
 
     if (radioTimer > 0) {
       radioTimer -= dt;
@@ -1539,7 +1647,8 @@
     if (mode !== "playing") return;
 
     // Angle d'apunt
-    if (autoAim) {
+    if (isArcade()) player.angle = -Math.PI / 2;
+    else if (autoAim) {
       const target = nearestEnemy(player.x, player.y, 900);
       if (target) {
         player.angle = Math.atan2(target.y - player.y, target.x - player.x);
@@ -1619,7 +1728,11 @@
       const dist = Math.hypot(dx, dy) || 1;
 
       const motionDt = dt * (runRule?.enemySpeed ?? 1);
-      if (e.isBoss) {
+      if (isArcade()) {
+        if (e.isBoss) updateArcadeBoss(e, dt);
+        else updateArcadeEnemy(e, dt);
+        if (e.y > H + e.r + 8) { enemies.splice(i, 1); continue; }
+      } else if (e.isBoss) {
         updateBoss(e, dt, dx, dy, dist);
       } else if (e.type === "shooter") {
         if (dist > 250) { e.x += (dx / dist) * e.speed * motionDt; e.y += (dy / dist) * e.speed * motionDt; }
@@ -1656,6 +1769,7 @@
     // Cristalls XP
     for (let i = gems.length - 1; i >= 0; i--) {
       const g = gems[i];
+      if (isArcade()) g.y = Math.min(player.y, g.y + 240 * dt);
       const dx = player.x - g.x;
       const dy = player.y - g.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -1677,6 +1791,7 @@
       const p = pickups[i];
       p.life -= dt;
       p.bob += dt * 4;
+      if (isArcade()) p.y = Math.min(player.y, p.y + 215 * dt);
       if (p.life <= 0) { pickups.splice(i, 1); continue; }
       const d = Math.hypot(player.x - p.x, player.y - p.y);
       if (d < player.radius + 22) {
@@ -1946,6 +2061,23 @@
     if (mission === MISSIONS.sectors && wave === 1 && !endless && mode !== "menu") drawWreckField();
     drawSectors();
     if (mode !== "menu") drawMeteors();
+    if (isArcade() && mode !== "menu") {
+      const y = arcadeY();
+      ctx.save();
+      const glow = ctx.createLinearGradient(0, y - 25, 0, y + 25);
+      glow.addColorStop(0, "rgba(57,188,234,0)");
+      glow.addColorStop(.5, "rgba(57,188,234,.09)");
+      glow.addColorStop(1, "rgba(57,188,234,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(18, y - 25, W - 36, 50);
+      ctx.strokeStyle = "rgba(125,211,252,.18)";
+      ctx.setLineDash([6, 9]);
+      ctx.beginPath();
+      ctx.moveTo(20, y + 22);
+      ctx.lineTo(W - 20, y + 22);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Anells EMP
     for (const r of empRings) {
@@ -2182,6 +2314,7 @@
     const type = e.isBoss ? "boss" : e.type;
     if (type === "rock") ctx.rotate(e.rot);
     else if (type === "boss") ctx.rotate(Math.sin(t * .8) * .12);
+    else if (isArcade()) ctx.rotate(Math.PI);
     else if (player) ctx.rotate(Math.atan2(player.y - e.y, player.x - e.x) + Math.PI / 2);
     NovaArt.drawEnemy(ctx, type, t, {radius: e.r, flash: e.flash > 0, elite: e.elite});
     ctx.restore();
@@ -2214,8 +2347,16 @@
 
   // --- BOTONS DE LA INTERFÍCIE ---
   buildHangar();
+  document.querySelectorAll("[data-gameplay]").forEach(b => b.addEventListener("click", () => {
+    selectedGameplay = b.dataset.gameplay;
+    selectedMission = selectedGameplay === "arcade" ? "arcade" : freeMission;
+    A.click();
+    refreshMissionMenu();
+    refreshMenuStats();
+  }));
   document.querySelectorAll("[data-mission]").forEach(b => b.addEventListener("click", () => {
-    selectedMission = b.dataset.mission;
+    if (selectedGameplay !== "free") return;
+    selectedMission = freeMission = b.dataset.mission;
     A.click();
     refreshMissionMenu();
     refreshMenuStats();
@@ -2251,6 +2392,7 @@
   });
 
   btnAim.addEventListener("click", () => {
+    if (isArcade()) return;
     autoAim = !autoAim;
     btnAim.textContent = autoAim ? "AUTO" : "RAT.";
     btnAim.classList.toggle("active", !autoAim);
