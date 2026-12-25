@@ -55,6 +55,34 @@
   }
 
   let stats = loadStats();
+  const FLEET_KEY = "nova_fleet_v1";
+  const startingShips = ["falco", "vespera", "bastio"];
+  const shipPrices = { llamp: 160, ariet: 280 };
+  const earnedNumber = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  let fleet = { credits: 0, owned: [...startingShips], records: {} };
+  try {
+    const saved = JSON.parse(localStorage.getItem(FLEET_KEY) || "{}");
+    fleet.credits = earnedNumber(saved.credits);
+    if (Array.isArray(saved.owned)) fleet.owned.push(...Object.keys(shipPrices).filter(id => saved.owned.includes(id)));
+    for (const key of ["easy", "hard"]) {
+      fleet.records[key] = {};
+      for (const mission of ["quick", "classic", "sectors"]) {
+        fleet.records[key][mission] = earnedNumber(saved.records?.[key]?.[mission]);
+      }
+    }
+  } catch {}
+  for (const key of ["easy", "hard"]) fleet.records[key] ||= {};
+  function saveFleet() {
+    try { localStorage.setItem(FLEET_KEY, JSON.stringify(fleet)); return true; } catch { return false; }
+  }
+  const DIFFICULTIES = {
+    easy: { name: "Recluta", hp: .82, damage: .72, spawn: 1.24, bounty: .9, note: "Menys enemics i més marge per esquivar." },
+    normal: { name: "Normal", hp: 1, damage: 1, spawn: 1, bounty: 1, note: "L’equilibri original. Els teus rècords es mantenen." },
+    hard: { name: "Veterà", hp: 1.26, damage: 1.29, spawn: .81, bounty: 1.26, note: "Més enemics, més resistència i més crèdits." }
+  };
+  let selectedDifficulty = "normal", runDifficulty = "normal", creditedBounty = 0;
+  let inspectedShipId = "falco";
+  const difficulty = () => DIFFICULTIES[runDifficulty];
   const MISSIONS = {
     quick: { name: "Exprés", duration: 26, waves: 4, bossHp: 1120 },
     classic: { name: "Clàssic", duration: 32, waves: 6, bossHp: 1650 },
@@ -108,6 +136,101 @@
   function placeSectorObject(type, x, y, r, warmup, life) {
     sectorObjects.push({ type, x: x / W, y: y / H, r, age: 0, warmup, life, spent: false });
   }
+  // Free-drifting field: neither entry, path nor speed reads the player.
+  let meteors = [], meteorClock = 0, meteorSeed = 1, meteorSerial = 0;
+  function meteorRandom() {
+    meteorSeed = (Math.imul(1664525, meteorSeed) + 1013904223) >>> 0;
+    return meteorSeed / 4294967296;
+  }
+  function resetMeteors(seed = Date.now()) {
+    meteors = [];
+    meteorSerial = 0;
+    meteorClock = 4;
+    meteorSeed = seed >>> 0;
+  }
+  function spawnMeteor() {
+    const side = Math.floor(meteorRandom() * 4);
+    const start = .12 + .76 * meteorRandom(), end = .12 + .76 * meteorRandom();
+    const r = 17 + 10 * meteorRandom();
+    const speed = 120 + 46 * meteorRandom();
+    const phase = meteorRandom() * Math.PI * 2;
+    const shape = Array.from({length: 9}, () => .77 + .23 * meteorRandom());
+    meteors.push({ side, start, end, r, speed, phase, shape, warn: 1.15,
+      t: 0, didHit: false, age: 0, id: ++meteorSerial });
+  }
+  function meteorPath(m) {
+    const padding = m.r + 10, { start:s, end:e } = m;
+    switch (m.side) {
+      case 0: return [W*s, -padding, W*e, H+padding];
+      case 1: return [W+padding, H*s, -padding, H*e];
+      case 2: return [W*s, H+padding, W*e, -padding];
+      default: return [-padding, H*s, W+padding, H*e];
+    }
+  }
+  function updateMeteors(dt) {
+    if (runDay !== null) return; // Keep the daily hazard rules unchanged.
+    meteorClock -= dt;
+    if (meteorClock <= 0) {
+      if (meteors.length < 3) spawnMeteor();
+      meteorClock = (boss ? 10 : runDifficulty === "hard" ? 6.3 : 8.2) + meteorRandom() * 2.2;
+    }
+    for (const m of meteors) {
+      m.age += dt;
+      if (m.age < m.warn) continue;
+      const [x0,y0,x1,y1] = meteorPath(m);
+      m.t += dt * m.speed / Math.hypot(x1-x0,y1-y0);
+      m.x = x0 + (x1-x0)*m.t; m.y = y0 + (y1-y0)*m.t;
+      if (!m.didHit && player.invuln <= 0 && Math.hypot(m.x-player.x,m.y-player.y) < m.r*.72 + player.radius - 3) {
+        m.didHit = true;
+        damagePlayer(18);
+        if (mode !== "playing") break;
+      }
+    }
+    meteors = meteors.filter(m => m.t <= 1);
+  }
+  function drawMeteors() {
+    for (const m of meteors) {
+      ctx.save();
+      const [a,b,c,d] = meteorPath(m), heading = Math.atan2(d-b,c-a);
+      if (m.age < m.warn) {
+        ctx.translate(Math.max(28,Math.min(W-28,a)),Math.max(28,Math.min(H-28,b)));
+        ctx.rotate(heading);
+        ctx.strokeStyle = "#ffba81";
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = reduceMotion.matches ? .92 : .66 + .28 * Math.sin(m.age*10)**2;
+        for (const k of [0, 9]) {
+          ctx.beginPath();
+          ctx.moveTo(-9+k,-7); ctx.lineTo(-2+k,0); ctx.lineTo(-9+k,7);
+          ctx.stroke();
+        }
+      } else {
+        ctx.translate(m.x,m.y);
+        ctx.rotate(heading);
+        if (!reduceMotion.matches) {
+          ctx.fillStyle = "#d67a4933";
+          ctx.beginPath();
+          ctx.moveTo(-m.r*.4,-m.r*.58); ctx.lineTo(-m.r*2.7,0); ctx.lineTo(-m.r*.4,m.r*.56); ctx.fill();
+        }
+        ctx.rotate(m.phase + (reduceMotion.matches ? 0 : m.age*.7));
+        ctx.beginPath();
+        for (const [i,f] of m.shape.entries()) {
+          const a = i * Math.PI * 2 / m.shape.length;
+          const x = Math.cos(a)*m.r*f, y = Math.sin(a)*m.r*f;
+          if (i) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "#505465"; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = "#efab7d"; ctx.stroke();
+        for (const [x,y,r] of [[-.31,-.34,.23],[.28,.22,.33],[-.25,.32,.16]]) {
+          ctx.beginPath();
+          ctx.ellipse(x*m.r,y*m.r,r*m.r,r*m.r*.72,-.3,0,Math.PI*2);
+          ctx.fillStyle = "#252839"; ctx.fill(); ctx.strokeStyle = "#a2857a"; ctx.lineWidth = 1; ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
   function updateSector(dt) {
     if (!sector) return;
     if (Number.isFinite(sectorTime)) {
@@ -217,10 +340,23 @@
     document.querySelectorAll("[data-mission]").forEach(b =>
       b.setAttribute("aria-pressed", String(b.dataset.mission === selectedMission)));
     $("mission-note").textContent = hints[selectedMission];
+    const daily = selectedMission === "daily";
+    document.querySelectorAll("[data-difficulty]").forEach(b => {
+      b.disabled = daily;
+      b.setAttribute("aria-pressed", String(b.dataset.difficulty === (daily ? "normal" : selectedDifficulty)));
+    });
+    $("difficulty-note").textContent = daily ? "El repte diari sempre es juga en Normal." : DIFFICULTIES[selectedDifficulty].note;
   }
 
   function refreshMenuStats() {
-    $("stat-best").textContent = stats.bestScore.toLocaleString("ca-ES");
+    const daily = selectedMission === "daily";
+    const key = daily ? "normal" : selectedDifficulty;
+    const best = daily
+      ? (stats.daily?.day === dayInfo().day ? earnedNumber(stats.daily.score) : 0)
+      : key !== "normal" ? earnedNumber(fleet.records[key][selectedMission])
+      : selectedMission === "sectors" ? earnedNumber(stats.sectorBest) : earnedNumber(stats.bestScore);
+    $("stat-best").textContent = best.toLocaleString("ca-ES");
+    $("stat-best-title").textContent = daily ? "Rècord diari" : "Rècord · " + DIFFICULTIES[key].name;
     $("stat-wave").textContent = String(stats.bestWave);
     $("stat-kills").textContent = stats.totalKills.toLocaleString("ca-ES");
     $("stat-wins").textContent = String(stats.bossWins);
@@ -278,6 +414,16 @@
       shieldMax: 45,
       empUnlocked: true,
       magnet: 110
+    },
+    llamp: {
+      name: "Llamp", color: "#e9cafe", stroke: "#d8a2ff", core: "#a7ffff",
+      maxHp: 86, speed: 335, fireRate: 4.1, damage: 16, multiShot: 1,
+      drones: 0, shieldMax: 0, empUnlocked: false, magnet: 120, arcLvl: 1, dashCd: 1.7
+    },
+    ariet: {
+      name: "Ariet", color: "#f7ba87", stroke: "#ff914c", core: "#ffe196",
+      maxHp: 120, speed: 272, fireRate: 3.2, damage: 19, multiShot: 1,
+      drones: 0, shieldMax: 0, empUnlocked: false, magnet: 118, missileLvl: 2
     }
   };
 
@@ -328,6 +474,93 @@
     { id: "emp", name: "Ona EMP", desc: "Desbloqueja o potencia l'explosió EMP (tecla E).", rarity: "rara", max: 4, icon: "emp",
       apply: p => { p.empLvl += 1; p.empMaxCd = Math.max(5.5, 11 - (p.empLvl - 1) * 1.4); p.empCd = Math.min(p.empCd, 1); } }
   ];
+
+  const SPECIALTIES = {
+    falco: { name: "Canons sincronitzats", desc: "+1 tret al ventall i +9% de cadència.", role: "Ràfegues", icon: "multi", max: 3,
+      apply: p => {p.multiShot++; p.fireRate *= 1.09;} },
+    vespera: { name: "Esquadró Vespera", desc: "+1 dron i +12% de cadència dels drons.", role: "Drons orbitals", icon: "drone", max: 3,
+      apply: p => {p.drones++; p.droneRate *= 1.12;} },
+    bastio: { name: "Blindatge regeneratiu", desc: "+30 d’escut i +3 punts per segon de regeneració.", role: "Escut i EMP", icon: "shield", max: 3,
+      apply: p => {p.shieldMax += 30; p.shield = p.shieldMax; p.shieldRegen += 3;} },
+    llamp: { name: "Cadena voltaica", desc: "+1 salt de llamp i +25 px de radi entre enemics.", role: "Llamp en cadena", icon: "arc", max: 3,
+      apply: p => {p.arcLvl++; p.arcRange += 25;} },
+    ariet: { name: "Tubs de setge", desc: "Més potència i +1 míssil cada dos nivells.", role: "Míssils guiats", icon: "missile", max: 3,
+      apply: p => {p.missileLvl++;} }
+  };
+  for (const spec of Object.values(SPECIALTIES)) Object.assign(spec, { id: "specialty", rarity: "epica" });
+  // An upgrade absent from a ship's list can never appear, even in infinite mode.
+  const availableByShip = {
+    falco: { multi: 3, pierce: 3, drone: 1, missile: 1, arc: 0, firerate: 5, shield: 1 },
+    vespera: { multi: 1, pierce: 2, drone: 3, missile: 0, arc: 0, firerate: 4, engine: 4 },
+    bastio: { multi: 1, pierce: 1, drone: 0, missile: 1, arc: 0, hull: 6, shield: 3, emp: 4, engine: 2 },
+    llamp: { multi: 1, drone: 0, missile: 0, arc: 3, engine: 4, emp: 1 },
+    ariet: { multi: 1, drone: 0, missile: 3, arc: 0, damage: 5, engine: 2 }
+  };
+  function shipUpgrades(id) {
+    return [SPECIALTIES[id], ...UPGRADES.map(u => ({
+      ...u, max: availableByShip[id][u.id] ?? Math.min(u.max, 2)
+    })).filter(u => u.max > 0)];
+  }
+
+  function buildHangar() {
+    const grid = $("fleet-grid");
+    for (const [id, ship] of Object.entries(SHIPS)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ship-card";
+      button.dataset.ship = id;
+      button.innerHTML = (window.NovaArt?.shipSVG(id) ?? "") +
+        `<strong>${ship.name}</strong><small>${SPECIALTIES[id].role}</small><span class="ship-state"></span>`;
+      button.addEventListener("click", () => {
+        A.unlock();
+        A.click();
+        inspectedShipId = id;
+        if (fleet.owned.includes(id)) selectedShipId = id;
+        $("fleet-note").textContent = fleet.owned.includes(id) ? "" : "Guanya crèdits completant onades i derrotant enemics.";
+        refreshHangar();
+      });
+      grid.append(button);
+    }
+    refreshHangar();
+  }
+  function refreshHangar() {
+    const id = inspectedShipId;
+    const owned = fleet.owned.includes(id);
+    const price = shipPrices[id];
+    const f = SPECIALTIES[id];
+    $("fleet-credits").textContent = fleet.credits.toLocaleString("ca-ES") + " crèdits";
+    $("ship-detail").textContent = SHIPS[id].name + " · " + f.name + ": " + f.desc;
+    const buy = $("btn-buy-ship");
+    buy.hidden = owned;
+    buy.disabled = !owned && fleet.credits < price;
+    buy.textContent = owned ? "" : `Comprar ${SHIPS[id].name} · ${price} crèdits`;
+    const play = $("btn-play");
+    play.disabled = !owned;
+    play.textContent = owned ? "Jugar amb " + SHIPS[id].name : "Nau bloquejada";
+    for (const card of $("fleet-grid").querySelectorAll(".ship-card")) {
+      const own = fleet.owned.includes(card.dataset.ship);
+      card.classList.toggle("active", card.dataset.ship === id);
+      card.classList.toggle("ship-locked", !own);
+      card.setAttribute("aria-pressed", String(card.dataset.ship === id));
+      card.querySelector(".ship-state").textContent = own ? (card.dataset.ship === selectedShipId ? "Equipada" : "Disponible") : shipPrices[card.dataset.ship] + " cr.";
+    }
+  }
+  $("btn-buy-ship").addEventListener("click", () => {
+    const id = inspectedShipId, price = shipPrices[id];
+    if (mode !== "menu" || !price || fleet.owned.includes(id) || fleet.credits < price) return;
+    fleet.credits -= price;
+    fleet.owned.push(id);
+    if (!saveFleet()) {
+      fleet.credits += price;
+      fleet.owned.pop();
+      $("fleet-note").textContent = "El navegador no ha pogut desar la compra.";
+      return;
+    }
+    selectedShipId = id;
+    A.click();
+    refreshHangar();
+    $("fleet-note").textContent = SHIPS[id].name + " comprada i equipada.";
+  });
 
   // --- ESTAT DEL CANVAS I ESCALA ---
   let W = window.innerWidth;
@@ -563,9 +796,12 @@
       drones: s.drones,
       droneAngle: 0,
       droneFireTimer: 0,
-      missileLvl: 0,
+      droneRate: 1,
+      shieldRegen: 9,
+      missileLvl: s.missileLvl || 0,
       missileTimer: 1.5,
-      arcLvl: 0,
+      arcLvl: s.arcLvl || 0,
+      arcRange: 180,
       arcTimer: 1.8,
       magnet: s.magnet,
       lvl: 1,
@@ -573,7 +809,7 @@
       xpNext: 45,
       invuln: 0,
       dashCd: 0,
-      dashMaxCd: 2.0,
+      dashMaxCd: s.dashCd || 2.0,
       dashTime: 0,
       dashDir: { x: 0, y: -1 },
       empLvl: s.empUnlocked ? 1 : 0,
@@ -585,10 +821,12 @@
   }
 
   function startGame(shipId = selectedShipId) {
+    if (!fleet.owned.includes(shipId) || (mode === "menu" && !fleet.owned.includes(inspectedShipId))) return;
     A.unlock();
     A.click();
     selectedShipId = shipId;
     mission = MISSIONS[selectedMission];
+    runDifficulty = selectedMission === "daily" ? "normal" : selectedDifficulty;
     const today = selectedMission === "daily" ? dayInfo() : null;
     runDay = today?.day ?? null;
     runRule = today?.rule ?? null;
@@ -628,6 +866,8 @@
 
     mode = "playing";
     sectorGoals = 0;
+    creditedBounty = 0;
+    resetMeteors();
     resetSector();
     startScreen.classList.add("hidden");
     levelupScreen.classList.add("hidden");
@@ -673,6 +913,7 @@
     startScreen.classList.remove("hidden");
     refreshMenuStats();
     refreshMissionMenu();
+    refreshHangar();
   }
 
   // --- HABILITATS ACTIVES ---
@@ -739,7 +980,7 @@
 
   function scaleHp(base) {
     const w = endless ? wave + 2 : wave;
-    return Math.round(base * (1 + (w - 1) * 0.28) * (runRule?.enemyHp ?? 1));
+    return Math.round(base * (1 + (w - 1) * 0.28) * (runRule?.enemyHp ?? 1) * difficulty().hp);
   }
 
   function spawnEnemy(type) {
@@ -785,7 +1026,7 @@
 
   function spawnBoss() {
     const mult = endless ? 1 + (wave - mission.waves) * 0.45 : 1;
-    const hp = Math.round(mission.bossHp * mult);
+    const hp = Math.round(mission.bossHp * mult * difficulty().hp);
     boss = {
       type: "boss", isBoss: true,
       x: W / 2, y: -90, vx: 0, vy: 0, r: 48,
@@ -892,7 +1133,7 @@
     shake = Math.max(shake, 10);
     A.playerHit();
 
-    let rem = amount;
+    let rem = Math.max(1, Math.round(amount * difficulty().damage));
     if (player.shield > 0) {
       const absorbed = Math.min(player.shield, rem);
       player.shield -= absorbed;
@@ -934,9 +1175,11 @@
     }
     $("levelup-lvl").textContent = String(player.lvl - pendingLevelUps);
 
-    const available = UPGRADES.filter(u => (upgradeCounts[u.id] || 0) < u.max);
-    const pool = reroll ? available.filter(u => !upgradeChoices.includes(u.id)) : available;
+    const available = shipUpgrades(player.shipId).filter(u => (upgradeCounts[u.id] || 0) < u.max);
+    const pool = reroll ? available.filter(u => !upgradeChoices.includes(u.id)) : [...available];
     const chosen = [];
+    const signature = pool.findIndex(u => u.id === "specialty");
+    if (signature >= 0) chosen.push(pool.splice(signature, 1)[0]);
     while (chosen.length < 3 && pool.length > 0) {
       const idx = Math.floor(Math.random() * pool.length);
       chosen.push(pool.splice(idx, 1)[0]);
@@ -944,7 +1187,7 @@
     if (chosen.length === 0) {
       // Fallback: cura + dany
       player.hp = Math.min(player.maxHp, player.hp + 35);
-      player.damage += 6;
+
       levelupScreen.classList.add("hidden");
       if (pendingLevelUps > 0) openLevelUp();
       else mode = "playing";
@@ -960,7 +1203,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `upgrade-card rarity-${u.rarity}`;
-      const rarityName = u.rarity === "epica" ? "Èpica" : u.rarity === "rara" ? "Rara" : "Comú";
+      const rarityName = u.id === "specialty" ? "Especialitat de nau" : u.rarity === "epica" ? "Èpica" : u.rarity === "rara" ? "Rara" : "Comú";
       btn.innerHTML = `
         <div class="upgrade-icon">${ICON_SVG[u.icon] || ""}</div>
         <div class="upgrade-meta">
@@ -1028,10 +1271,28 @@
       ? "Ressò a NOVA: Tota la flota ha passat. Ens has obert camí."
       : "Ressò a NOVA: Hem perdut el senyal. La flota continua atrapada.";
     radio.hidden = true;
-    const isNewRecord = score > (sectorRun ? (stats.sectorBest ?? 0) : runDay === null || endless ? stats.bestScore : dailyBest);
-    if (sectorRun) stats.sectorBest = Math.max(score, stats.sectorBest ?? 0);
-    if (runDay !== null && !endless) stats.daily = { day: runDay, score: Math.max(score, dailyBest) };
-    if (!sectorRun) stats.bestScore = Math.max(stats.bestScore, score);
+    const missionId = Object.keys(MISSIONS).find(id => MISSIONS[id] === mission);
+    let isNewRecord;
+    if (runDifficulty === "normal") {
+      isNewRecord = score > (sectorRun ? earnedNumber(stats.sectorBest) : runDay === null || endless ? stats.bestScore : dailyBest);
+      if (sectorRun) stats.sectorBest = Math.max(score, earnedNumber(stats.sectorBest));
+      if (runDay !== null && !endless) stats.daily = { day: runDay, score: Math.max(score, dailyBest) };
+      if (!sectorRun) stats.bestScore = Math.max(stats.bestScore, score);
+    } else {
+      const shelf = fleet.records[runDifficulty];
+      const best = earnedNumber(shelf[missionId]);
+      isNewRecord = score > best;
+      shelf[missionId] = Math.max(score, best);
+    }
+
+    const cleared = Math.max(0, wave - 1) + Number(victory);
+    const total = Math.floor((cleared * 18 + kills * 1.35 + (victory || bossDefeatedOnce ? 75 : 0)) * difficulty().bounty);
+    const earn = Math.max(0, total - creditedBounty);
+    creditedBounty += earn;
+    fleet.credits = Math.min(Number.MAX_SAFE_INTEGER, fleet.credits + earn);
+    const fleetSaved = saveFleet();
+    $("end-credits").textContent = (earn ? "+" + earn + " crèdits · " : "") + fleet.credits.toLocaleString("ca-ES") +
+      (fleetSaved ? " a l’hangar" : " · no s’han pogut desar");
     stats.bestWave = Math.max(stats.bestWave, wave);
     stats.totalKills += kills - creditedKills;
     creditedKills = kills;
@@ -1046,7 +1307,7 @@
     $("end-wave").textContent = String(wave);
     $("end-kills").textContent = String(kills);
     $("end-time").textContent = fmtTime(runTime);
-    $("end-extra").textContent = `${mission.name} · Millor ratxa: ${bestCombo} ${bestCombo === 1 ? "baixa" : "baixes"}${mission === MISSIONS.sectors ? " · Objectius: " + sectorGoals + "/2" : ""}`;
+    $("end-extra").textContent = `${mission.name} · ${difficulty().name} · Millor ratxa: ${bestCombo} ${bestCombo === 1 ? "baixa" : "baixes"}${mission === MISSIONS.sectors ? " · Objectius: " + sectorGoals + "/2" : ""}`;
     $("btn-endless").classList.toggle("hidden", !victory);
 
     if (victory) A.victory();
@@ -1105,7 +1366,7 @@
       player.droneAngle += dt * 2.5;
       player.droneFireTimer -= dt * rateMult;
       if (player.droneFireTimer <= 0 && enemies.length > 0) {
-        player.droneFireTimer = 0.62;
+        player.droneFireTimer = 0.62 / player.droneRate;
         for (let i = 0; i < player.drones; i++) {
           const da = player.droneAngle + (Math.PI * 2 * i) / player.drones;
           const dx = player.x + Math.cos(da) * 48;
@@ -1129,7 +1390,7 @@
       player.missileTimer -= dt * rateMult;
       if (player.missileTimer <= 0) {
         player.missileTimer = Math.max(1.1, 2.7 - player.missileLvl * 0.35);
-        const n = Math.min(3, Math.ceil(player.missileLvl / 2));
+        const n = Math.min(player.shipId === "ariet" ? 5 : 3, Math.ceil(player.missileLvl / 2));
         for (let i = 0; i < n; i++) {
           const a = player.angle + (i - (n - 1) / 2) * 0.7;
           bullets.push({
@@ -1157,7 +1418,7 @@
           let curr = first;
           const jumps = 1 + player.arcLvl;
           for (let j = 0; j < jumps; j++) {
-            let nxt = null, bestD = 180;
+            let nxt = null, bestD = player.arcRange;
             for (const e of enemies) {
               if (e.dead || visited.has(e)) continue;
               const d = Math.hypot(e.x - curr.x, e.y - curr.y);
@@ -1215,7 +1476,7 @@
       const cap = boss ? 8 : Math.min(34, 10 + wave * 4);
       if (enemies.length < cap) {
         const rateBase = Math.max(0.45, 1.38 - wave * 0.12);
-        spawnTimer = (boss ? 2.2 : rateBase) * (runRule?.spawnRate ?? 1);
+        spawnTimer = (boss ? 2.2 : rateBase) * (runRule?.spawnRate ?? 1) * difficulty().spawn;
         const r = Math.random();
         if (wave === 1) {
           spawnEnemy(r < 0.72 ? "scout" : "rock");
@@ -1240,14 +1501,14 @@
 
     if (player.shieldMax > 0) {
       if (player.shieldDelay > 0) player.shieldDelay -= dt;
-      else player.shield = Math.min(player.shieldMax, player.shield + dt * 9);
+      else player.shield = Math.min(player.shieldMax, player.shield + dt * player.shieldRegen);
     }
 
     if (player.dashTime > 0) {
       player.dashTime -= dt;
       player.vx = player.dashDir.x * player.speed * 3.1;
       player.vy = player.dashDir.y * player.speed * 3.1;
-      afterimages.push({ x: player.x, y: player.y, angle: player.angle, life: 0.2 });
+      if (!reduceMotion.matches) afterimages.push({ x: player.x, y: player.y, angle: player.angle, life: 0.2 });
     } else {
       let mx = 0, my = 0;
       if (joyVec.x || joyVec.y) { mx = joyVec.x; my = joyVec.y; }
@@ -1272,6 +1533,8 @@
       radioTimer -= dt;
       if (radioTimer <= 0) radio.hidden = true;
     }
+    updateMeteors(dt);
+    if (mode !== "playing") return;
     updateSector(dt);
     if (mode !== "playing") return;
 
@@ -1682,6 +1945,7 @@
 
     if (mission === MISSIONS.sectors && wave === 1 && !endless && mode !== "menu") drawWreckField();
     drawSectors();
+    if (mode !== "menu") drawMeteors();
 
     // Anells EMP
     for (const r of empRings) {
@@ -1818,10 +2082,7 @@
       ctx.globalAlpha = (img.life / 0.2) * 0.35;
       ctx.translate(img.x, img.y);
       ctx.rotate(img.angle + Math.PI / 2);
-      ctx.fillStyle = "#38bdf8";
-      ctx.beginPath();
-      ctx.moveTo(0, -18); ctx.lineTo(15, 14); ctx.lineTo(-15, 14); ctx.closePath();
-      ctx.fill();
+      NovaArt.drawShip(ctx, player.shipId, runTime, { dash: true, thrust: 1 });
       ctx.restore();
     }
 
@@ -1904,136 +2165,32 @@
 
     ctx.rotate(p.angle + Math.PI / 2);
 
-    // Flama del motor
-    const flick = 14 + Math.random() * 9 + (p.dashTime > 0 ? 16 : 0);
-    ctx.fillStyle = p.dashTime > 0 ? "#38bdf8" : "#ff9f1c";
-    ctx.beginPath();
-    ctx.moveTo(-6, 14);
-    ctx.lineTo(0, 14 + flick);
-    ctx.lineTo(6, 14);
-    ctx.closePath();
-    ctx.fill();
-
-    // Casc
-    if (p.invuln > 0 && Math.floor(p.invuln * 18) % 2 === 0 && p.dashTime <= 0) {
-      ctx.globalAlpha = 0.55;
+    if (!reduceMotion.matches && p.invuln > 0 && Math.floor(p.invuln * 18) % 2 === 0 && p.dashTime <= 0) {
+      ctx.globalAlpha = 0.65;
     }
-    ctx.fillStyle = p.hitFlash > 0 ? "#fff" : p.color;
-    ctx.strokeStyle = p.stroke;
-    ctx.lineWidth = 2.4;
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    if (p.shipId === "bastio") {
-      ctx.moveTo(0, -19); ctx.lineTo(18, -4); ctx.lineTo(14, 15); ctx.lineTo(-14, 15); ctx.lineTo(-18, -4);
-    } else if (p.shipId === "vespera") {
-      ctx.moveTo(0, -21); ctx.lineTo(12, 16); ctx.lineTo(0, 9); ctx.lineTo(-12, 16);
-    } else {
-      ctx.moveTo(0, -20); ctx.lineTo(18, 15); ctx.lineTo(6, 9); ctx.lineTo(0, 15); ctx.lineTo(-6, 9); ctx.lineTo(-18, 15);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Cabina
-    ctx.fillStyle = p.core;
-    ctx.beginPath();
-    ctx.moveTo(0, -9); ctx.lineTo(5, 5); ctx.lineTo(-5, 5); ctx.closePath();
-    ctx.fill();
-
+    NovaArt.drawShip(ctx, p.shipId, reduceMotion.matches ? 0 : runTime, {
+      dash: p.dashTime > 0, flash: p.hitFlash > 0,
+      thrust: Math.min(1, Math.hypot(p.vx, p.vy) / p.speed), steady: reduceMotion.matches
+    });
     ctx.restore();
   }
 
   function drawEnemy(e) {
     ctx.save();
     ctx.translate(e.x, e.y);
-    const fill = e.flash > 0 ? "#ffffff" : e.color;
-
-    if (e.isBoss) {
-      ctx.rotate(Math.sin(runTime * 0.8) * 0.12);
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = "#fde68a";
-      ctx.lineWidth = 3.5;
-      ctx.shadowColor = "#ef4444";
-      ctx.shadowBlur = 22;
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const a = (Math.PI * 2 * i) / 8;
-        const rad = i % 2 === 0 ? e.r : e.r * 0.72;
-        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#180808";
-      ctx.beginPath();
-      ctx.arc(0, 0, 18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#fbbf24";
-      ctx.beginPath();
-      ctx.arc(0, 0, 9 + Math.sin(runTime * 6) * 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (e.type === "rock") {
-      ctx.rotate(e.rot);
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let i = 0; i < 7; i++) {
-        const a = (Math.PI * 2 * i) / 7;
-        const rad = e.r * (i % 2 === 0 ? 1 : 0.78);
-        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else if (e.type === "shooter") {
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = "#f5d0fe";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -e.r); ctx.lineTo(e.r, 0); ctx.lineTo(0, e.r); ctx.lineTo(-e.r, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else if (e.type === "cruiser") {
-      if (e.elite) {
-        ctx.beginPath();
-        ctx.arc(0, 0, e.r + 6, 0, Math.PI * 2);
-        ctx.strokeStyle = "#fde68a";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = "#fef3c7";
-        ctx.font = "800 11px system-ui,sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("ELIT", 0, -e.r - 16);
-      }
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = "#fef3c7";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      for (let i = 0; i < 6; i++) {
-        const a = (Math.PI * 2 * i) / 6;
-        if (i === 0) ctx.moveTo(Math.cos(a) * e.r, Math.sin(a) * e.r);
-        else ctx.lineTo(Math.cos(a) * e.r, Math.sin(a) * e.r);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      const a = Math.atan2(player.y - e.y, player.x - e.x) + Math.PI / 2;
-      ctx.rotate(a);
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = "#fecaca";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(0, -e.r); ctx.lineTo(e.r * 0.85, e.r); ctx.lineTo(-e.r * 0.85, e.r);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
+    const t = reduceMotion.matches ? 0 : runTime;
+    const type = e.isBoss ? "boss" : e.type;
+    if (type === "rock") ctx.rotate(e.rot);
+    else if (type === "boss") ctx.rotate(Math.sin(t * .8) * .12);
+    else if (player) ctx.rotate(Math.atan2(player.y - e.y, player.x - e.x) + Math.PI / 2);
+    NovaArt.drawEnemy(ctx, type, t, {radius: e.r, flash: e.flash > 0, elite: e.elite});
     ctx.restore();
+    if (e.elite) {
+      ctx.fillStyle = "#fef3c7";
+      ctx.font = "800 10px system-ui,sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("ELIT", e.x, e.y - e.r - 14);
+    }
 
     // Mini barra de vida en enemics tocats (no boss)
     if (!e.isBoss && e.hp < e.maxHp) {
@@ -2056,23 +2213,19 @@
   }
 
   // --- BOTONS DE LA INTERFÍCIE ---
-  document.querySelectorAll(".ship-card").forEach(btn => {
-    btn.addEventListener("click", () => {
-      A.unlock();
-      A.click();
-      selectedShipId = btn.dataset.ship;
-      document.querySelectorAll(".ship-card").forEach(b => {
-        const active = b === btn;
-        b.classList.toggle("active", active);
-        b.setAttribute("aria-checked", String(active));
-      });
-    });
-  });
-
+  buildHangar();
   document.querySelectorAll("[data-mission]").forEach(b => b.addEventListener("click", () => {
     selectedMission = b.dataset.mission;
     A.click();
     refreshMissionMenu();
+    refreshMenuStats();
+  }));
+  document.querySelectorAll("[data-difficulty]").forEach(b => b.addEventListener("click", () => {
+    if (selectedMission === "daily" || b.disabled) return;
+    selectedDifficulty = b.dataset.difficulty;
+    A.click();
+    refreshMissionMenu();
+    refreshMenuStats();
   }));
   $("btn-reroll").addEventListener("click", () => {
     if (mode !== "levelup" || rerolls <= 0 || $("btn-reroll").disabled) return;

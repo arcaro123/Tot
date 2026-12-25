@@ -787,3 +787,35 @@ h2 {
 @media (orientation: landscape) and (max-height: 490px) {
   .mission-radio { width: min(310px, calc(100% - 20px)); }
 }
+
+.difficulty-picker { border: 0; margin: 0 0 12px; padding: 0; min-inline-size: 0; }
+.difficulty-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+.difficulty-grid button { min-height: 44px; font-size: .79rem; }
+.difficulty-grid button:disabled { opacity: .63; cursor: default; }
+.hangar-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.hangar-heading h2 { margin: 0; }
+.fleet-credits { color: #fbd477; font-size: .79rem; font-weight: 800; }
+#end-credits { margin: .4rem 0; }
+.start-panel #fleet-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
+#fleet-grid .ship-card { min-width: 0; justify-content: flex-start; }
+#fleet-grid .ship-card svg { flex: 0 0 auto; width: min(100%, 55px); height: 45px; }
+#fleet-grid .ship-card small { overflow-wrap: anywhere; min-height: 2.35em; }
+#fleet-grid .ship-locked:not(.active) { border-style: dashed; }
+.ship-state { color: #f1cd7b; font-size: .68rem; }
+.fleet-inspect { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+#ship-detail { margin: 0; color: #caddf8; line-height: 1.35; font-size: .81rem; }
+#btn-buy-ship { padding: .5em .8em; min-height: 44px; font-size: .79rem; }
+#btn-buy-ship[hidden] { display: none; }
+#btn-buy-ship:disabled, #btn-play:disabled { opacity: .56; cursor: default; }
+#fleet-note:not(:empty) { min-height: 1.2em; }
+@media (max-width: 470px) {
+  .start-panel #fleet-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #fleet-grid .ship-card { min-height: 88px; }
+}
+
+.start-panel .start-actions { margin: 0 0 15px; flex-direction: row; }
+.start-panel .start-actions .btn-primary { flex: 1 1 45%; }
+.start-panel .start-actions .btn-secondary { flex: 0 1 auto; }
+@media (max-width: 680px) {
+  .start-panel .start-actions { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 3px 0; }
+}

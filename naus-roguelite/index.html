@@ -7,7 +7,7 @@
 <meta name="description" content="Sobreviu a onades espacials, millora la teva nau i derrota el Devorador d'Estrelles. Juga directament al navegador des de mòbil o ordinador.">
 <meta name="theme-color" content="#070a18">
 <link rel="icon" type="image/jpeg" href="../img/nova-cover.jpg">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <canvas id="game-canvas" aria-label="Camp de batalla espacial de NOVA"></canvas>
@@ -112,48 +112,37 @@
         <p id="mission-note" class="mission-note" aria-live="polite"></p>
       </fieldset>
 
-      <div class="ship-section">
-        <span class="section-label">Tria la teva nau</span>
-        <div class="ship-grid" role="radiogroup" aria-label="Selecció de nau">
-          <button type="button" class="ship-card active" data-ship="falco" role="radio" aria-checked="true">
-            <svg viewBox="0 0 64 64" aria-hidden="true">
-              <polygon points="32,8 54,48 38,40 32,48 26,40 10,48" fill="#e2e8f0" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round"/>
-              <polygon points="32,16 38,34 26,34" fill="#ffc83a"/>
-            </svg>
-            <strong>Falcó</strong>
-            <small>Equilibrada · Canó doble</small>
-          </button>
-          <button type="button" class="ship-card" data-ship="vespera" role="radio" aria-checked="false">
-            <svg viewBox="0 0 64 64" aria-hidden="true">
-              <polygon points="32,6 46,50 32,40 18,50" fill="#bae6fd" stroke="#ffc83a" stroke-width="2.5" stroke-linejoin="round"/>
-              <circle cx="13" cy="30" r="5" fill="#38bdf8"/>
-              <circle cx="51" cy="30" r="5" fill="#38bdf8"/>
-            </svg>
-            <strong>Vespera</strong>
-            <small>Ràpida · 1 drone orbital</small>
-          </button>
-          <button type="button" class="ship-card" data-ship="bastio" role="radio" aria-checked="false">
-            <svg viewBox="0 0 64 64" aria-hidden="true">
-              <polygon points="32,10 54,28 48,50 16,50 10,28" fill="#cbd5e1" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round"/>
-              <circle cx="32" cy="31" r="10" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
-            </svg>
-            <strong>Bastió</strong>
-            <small>Resistent · Escut i EMP</small>
-          </button>
+      <fieldset class="difficulty-picker">
+        <legend class="section-label">Dificultat</legend>
+        <div class="difficulty-grid">
+          <button type="button" class="mission-card" data-difficulty="easy" aria-pressed="false">Recluta</button>
+          <button type="button" class="mission-card" data-difficulty="normal" aria-pressed="true">Normal</button>
+          <button type="button" class="mission-card" data-difficulty="hard" aria-pressed="false">Veterà</button>
         </div>
-      </div>
-
-      <div class="stats-strip" id="menu-stats">
-        <div><strong id="stat-best">0</strong><span>Rècord</span></div>
-        <div><strong id="stat-wave">0</strong><span>Millor onada</span></div>
-        <div><strong id="stat-kills">0</strong><span>Baixes totals</span></div>
-        <div><strong id="stat-wins">0</strong><span>Victòries</span></div>
-      </div>
+        <p id="difficulty-note" class="mission-note" aria-live="polite"></p>
+      </fieldset>
 
       <div class="start-actions">
         <button type="button" id="btn-play" class="btn-primary">Jugar ara</button>
         <button type="button" id="btn-menu-mute" class="btn-secondary" aria-label="Activar o silenciar so">So: Activat</button>
       </div>
+      <section class="ship-section" aria-label="Hangar de naus">
+        <div class="hangar-heading"><h2 class="section-label">Hangar</h2><span id="fleet-credits" class="fleet-credits"></span></div>
+        <div id="fleet-grid" class="ship-grid" aria-label="Tria o inspecciona una nau"></div>
+        <div class="fleet-inspect">
+          <p id="ship-detail" aria-live="polite"></p>
+          <button type="button" id="btn-buy-ship" class="btn-secondary" hidden></button>
+        </div>
+        <p id="fleet-note" class="mission-note" role="status">Guanya crèdits completant onades i derrotant enemics.</p>
+      </section>
+
+      <div class="stats-strip" id="menu-stats">
+        <div><strong id="stat-best">0</strong><span id="stat-best-title">Rècord</span></div>
+        <div><strong id="stat-wave">0</strong><span>Millor onada</span></div>
+        <div><strong id="stat-kills">0</strong><span>Baixes totals</span></div>
+        <div><strong id="stat-wins">0</strong><span>Victòries</span></div>
+      </div>
+
       <p class="controls-note"><span class="keyboard-note">WASD o fletxes per moure’t · Espai per esquivar · E per activar l’EMP</span><span class="touch-note">Arrossega en qualsevol punt lliure per moure’t. La nau dispara sola. Prem Impuls per esquivar.</span></p>
       <button type="button" class="hand-toggle btn-ghost" data-hand-toggle hidden></button>
     </div>
@@ -190,6 +179,7 @@
       <h2 id="end-title">Nau destruïda</h2>
       <p id="end-story" class="end-story" hidden></p>
       <p id="end-extra" class="subtitle"></p>
+      <p id="end-credits" class="fleet-credits"></p>
       <p id="end-new-record" class="record-badge hidden">NOU RÈCORD!</p>
       <div class="stats-strip end-stats">
         <div><strong id="end-score">0</strong><span>Punts</span></div>
@@ -206,6 +196,7 @@
   </div>
 
   <script src="audio.js"></script>
-  <script src="game.js?v=4"></script>
+  <script src="fleet-art.js?v=5"></script>
+  <script src="game.js?v=6"></script>
 </body>
 </html>
