@@ -76,13 +76,34 @@
     try { localStorage.setItem(FLEET_KEY, JSON.stringify(fleet)); return true; } catch { return false; }
   }
   const DIFFICULTIES = {
-    easy: { name: "Recluta", hp: .82, damage: .72, spawn: 1.24, bounty: .9, note: "Menys enemics i més marge per esquivar." },
-    normal: { name: "Normal", hp: 1, damage: 1, spawn: 1, bounty: 1, note: "L’equilibri original. Els teus rècords es mantenen." },
-    hard: { name: "Veterà", hp: 1.26, damage: 1.29, spawn: .81, bounty: 1.26, note: "Més enemics, més resistència i més crèdits." }
+    easy: { name: "Recluta", hp: .94, damage: .87, spawn: 1.13, bounty: .9, fire: .95, repair: 12, note: "Enemics exigents, amb més marge entre atacs." },
+    normal: { name: "Normal", hp: 1.13, damage: 1.14, spawn: .95, bounty: 1, fire: .87, repair: 9, note: "Enemics més resistents, atacs més seguits i menys cura." },
+    hard: { name: "Veterà", hp: 1.39, damage: 1.46, spawn: .76, bounty: 1.26, fire: .77, repair: 5, note: "Onades denses, atacs ràpids i poca cura entre onades." }
   };
+  // The daily challenge keeps the established rules for comparable records.
+  const DAILY_BALANCE = {...DIFFICULTIES.normal, hp:1, damage:1, spawn:1, fire:1, repair:15};
   let selectedDifficulty = "normal", runDifficulty = "normal", creditedBounty = 0;
   let inspectedShipId = "falco";
-  const difficulty = () => DIFFICULTIES[runDifficulty];
+  const difficulty = () => runDay === null ? DIFFICULTIES[runDifficulty] : DAILY_BALANCE;
+  const gunInterval = () => difficulty().fire * (runDay === null ? .74 : 1);
+  const bossInterval = () => difficulty().fire * (runDay === null ? .84 : 1);
+  const canFireOnscreen = e => runDay !== null || (
+    e.x >= 14 && e.x <= W - 14 && e.y >= 28 && e.y <= H - 18
+  );
+  function tickEnemyGun(e, dt) {
+    // No shots from offscreen. Let an incoming ship show its cue first.
+    if (!canFireOnscreen(e)) {
+      if (runDay === null) e.fireCue = 0;
+      return false;
+    }
+    const interval = gunInterval();
+    e.fireCd -= dt / interval;
+    const remaining = e.fireCd * interval;
+    e.fireCue = 1 - Math.min(1, Math.max(0, remaining) / .32);
+    if (e.fireCd > 0) return false;
+    e.fireCue = 0;
+    return true;
+  }
   const MISSIONS = {
     arcade: { name: "Normal · Arcade", duration: 22, waves: 5, bossHp: 1120 },
     quick: { name: "Exprés", duration: 26, waves: 4, bossHp: 1120 },
@@ -352,7 +373,7 @@
       ? "← → o A/D per moure’t · Dispar automàtic · Espai: Impuls · E: EMP"
       : "WASD o fletxes per moure’t · Espai per esquivar · E per activar l’EMP";
     document.querySelector(".touch-note").textContent = arcade
-      ? "Arrossega a esquerra o dreta. La nau dispara sola. Prem Impuls per esquivar."
+      ? "Toca o arrossega: la nau segueix el dit horitzontalment. Dispara sola."
       : "Arrossega en qualsevol punt lliure per moure’t. La nau dispara sola. Prem Impuls per esquivar.";
     document.querySelectorAll("[data-mission]").forEach(b =>
       b.setAttribute("aria-pressed", String(b.dataset.mission === selectedMission)));
@@ -491,6 +512,26 @@
     { id: "emp", name: "Ona EMP", desc: "Desbloqueja o potencia l'explosió EMP (tecla E).", rarity: "rara", max: 4, icon: "emp",
       apply: p => { p.empLvl += 1; p.empMaxCd = Math.max(5.5, 11 - (p.empLvl - 1) * 1.4); p.empCd = Math.min(p.empCd, 1); } }
   ];
+
+  const COMBAT_UPGRADES = new Set(["multi","pierce","drone","missile","arc","firerate","damage","speedShot","emp"]);
+  const SPECIALTY_TWIN = {falco:"multi",vespera:"drone",bastio:"shield",llamp:"arc",ariet:"missile"};
+  const UPGRADE_BALANCE = {
+    damage: {desc:"+17% de dany per tret.", apply:p => {p.damage = Math.round(p.damage * 1.17);}},
+    firerate: {desc:"+16% de cadència de foc.", apply:p => {p.fireRate *= 1.16;}},
+    speedShot: {desc:"+20% de velocitat i +2,5 px de radi: és més fàcil encertar.", apply:p => {
+      p.projSpeed *= 1.20; p.projRadius += 2.5;
+    }},
+    pierce: {desc:"Travessa +1 enemic i fa +10% de dany al cap.", apply:p => {p.pierce++;}},
+    hull: {desc:"+22 de vida màxima i recuperes 28 de vida.", apply:p => {
+      p.maxHp += 22; p.hp = Math.min(p.maxHp, p.hp + 28);
+    }},
+    engine: {desc:"+12% de velocitat i −22% de recàrrega de l’Impuls.", apply:p => {
+      p.speed *= 1.12; p.dashMaxCd = Math.max(.85, p.dashMaxCd * .78);
+    }},
+    magnet: {desc:"+30% de radi de cristalls i atrau els objectes especials propers.", apply:p => {
+      p.magnet *= 1.30; p.pickupMagnet += 42;
+    }}
+  };
 
   const SPECIALTIES = {
     falco: { name: "Canons sincronitzats", desc: "+1 tret al ventall i +9% de cadència.", role: "Ràfegues", icon: "multi", max: 3,
@@ -655,7 +696,7 @@
   let rerolls = 1;
   let victoryTimer = 0;
   let creditedKills = 0;
-  let upgradeChoices = [];
+  let upgradeChoices = [], upgradesTaken = 0;
   let score = 0;
   let kills = 0;
   let spawnTimer = 0;
@@ -687,6 +728,13 @@
   let joyOrigin = { x: 0, y: 0 };
   let joyCurr = { x: 0, y: 0 };
   let joyVec = { x: 0, y: 0 };
+  let touchTargetX = null;
+  const laneX = x => Math.max(24, Math.min(W - 24, x));
+  function aimTouch(x) {
+    const target = laneX(x);
+    if (Math.abs(target - player.x) > 3) arcadeHeading = Math.sign(target - player.x);
+    touchTargetX = target;
+  }
 
   window.addEventListener("keydown", e => {
     const k = e.key.toLowerCase();
@@ -730,6 +778,7 @@
       if (touchMoveId === null) {
         if (!touchActive) { touchActive = true; syncControls(); }
         touchMoveId = e.pointerId;
+        if (isArcade()) aimTouch(e.clientX);
         joyOrigin = { x: e.clientX, y: e.clientY };
         joyCurr = { x: e.clientX, y: e.clientY };
         joyVec = { x: 0, y: 0 };
@@ -741,9 +790,9 @@
   canvas.addEventListener("pointermove", e => {
     if (e.pointerId !== touchMoveId) return;
     joyCurr = { x: e.clientX, y: e.clientY };
+    if (isArcade()) { aimTouch(e.clientX); return; }
     const dx = joyCurr.x - joyOrigin.x;
-    const dy = isArcade() ? 0 : joyCurr.y - joyOrigin.y;
-    if (isArcade()) { joyCurr.y = joyOrigin.y; if (Math.abs(dx) > 5) arcadeHeading = Math.sign(dx); }
+    const dy = joyCurr.y - joyOrigin.y;
     const maxR = 42;
     const dist = Math.hypot(dx, dy);
     if (dist > 5) {
@@ -759,6 +808,8 @@
   function releaseTouch(e) {
     if (e.pointerId !== touchMoveId) return;
     touchMoveId = null;
+    // A quick tap still sets a destination; a cancelled gesture must not.
+    if (e.type !== "pointerup") { touchTargetX = null; if (isArcade() && player.dashTime <= 0) player.vx = 0; }
     joyVec = { x: 0, y: 0 };
   }
   canvas.addEventListener("pointerup", releaseTouch);
@@ -768,6 +819,7 @@
     keys.clear();
     const id = touchMoveId;
     touchMoveId = null;
+    touchTargetX = null;
     joyVec = { x: 0, y: 0 };
     if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
@@ -822,6 +874,7 @@
       arcRange: 180,
       arcTimer: 1.8,
       magnet: s.magnet,
+      pickupMagnet: 0,
       lvl: 1,
       xp: 0,
       xpNext: 45,
@@ -850,7 +903,7 @@
     runRule = today?.rule ?? null;
     player = createPlayer(shipId);
     runRule?.apply(player);
-    if (mission === MISSIONS.quick || isArcade()) player.xpNext = 32;
+    if (runDay === null) player.xpNext = isArcade() ? 54 : mission === MISSIONS.quick ? 47 : 58;
     if (selectedMission !== "classic") player.invuln = 0.9;
     bullets = [];
     enemyBullets = [];
@@ -875,6 +928,7 @@
     kills = 0;
     combo = comboTime = bestCombo = victoryTimer = creditedKills = 0;
     rerolls = 1;
+    upgradesTaken = 0;
     upgradeChoices = [];
     hudTick = 0;
     spawnTimer = 0.5;
@@ -1067,7 +1121,8 @@
   function spawnArcadeFormation() {
     const n = formation++;
     const count = boss ? 1 : wave >= 3 || n % 3 === 2 ? 3 : 2;
-    const types = wave === 1 ? ["scout", "rock", "scout"]
+    const armed = runDifficulty === "hard" ? n >= 2 : runDifficulty === "normal" && n >= 4;
+    const types = wave === 1 ? (armed ? ["scout", "rock", "shooter"] : ["scout", "rock", "scout"])
       : wave === 2 ? ["scout", "shooter", "rock"] : ["scout", "shooter", "scout", "cruiser", "rock"];
     const lanes = [[.22, .45, .68], [.78, .55, .32], [.50, .26, .74]];
     for (let i = 0; i < count; i++) {
@@ -1096,8 +1151,7 @@
     if (e.type === "rock") e.rot += e.rotSpeed * dt;
     if (e.type === "shooter" || e.type === "cruiser") {
       if (e.pathAge < 9 && e.y >= holdY) {
-        e.fireCd -= dt;
-        if (e.fireCd <= 0) {
+        if (tickEnemyGun(e, dt)) {
           e.fireCd = e.type === "cruiser" ? 2.7 : 2.15;
           const aim = Math.atan2(e.x - player.x, Math.max(60, player.y - e.y));
           arcadeVolley(e, e.type === "cruiser" ? [-.36, 0, .36] : [aim], 205, e.type === "cruiser" ? 16 : 12, "#e879f9");
@@ -1105,6 +1159,7 @@
         return;
       }
     }
+    e.fireCue = 0;
     // A formation passes through once; it never pursues the player along the floor.
     e.y += dt * Math.min(195, e.speed * .68 + H * .075);
   }
@@ -1116,7 +1171,9 @@
     const targetX = W / 2 + Math.sin(runTime * .95) * Math.min(W * .29, 250);
     b.x += (targetX - b.x) * Math.min(1, dt * 3);
     b.timer -= dt;
+    b.fireCue = 1 - Math.min(1, Math.max(0, b.timer) / .36);
     if (b.timer > 0) return;
+    b.fireCue = 0;
     b.phase = (b.phase + 1) % 3;
     const aim = Math.atan2(b.x - player.x, Math.max(60, player.y - b.y));
     if (b.phase === 0) arcadeVolley(b, [aim - .19, aim + .19], 245, 16, "#ff5c5c");
@@ -1124,7 +1181,7 @@
     else {
       arcadeVolley(b, [-.45, 0, .45], 275, 17, "#e879f9");
     }
-    b.timer = b.hp < b.maxHp * .42 ? 1.38 : 2.05;
+    b.timer = (b.hp < b.maxHp * .42 ? 1.38 : 2.05) * bossInterval();
   }
 
   function spawnBoss() {
@@ -1134,7 +1191,7 @@
       type: "boss", isBoss: true,
       x: W / 2, y: -90, vx: 0, vy: 0, r: 48,
       hp, maxHp: hp, speed: 78,
-      phase: 0, timer: 1.6, spiralAngle: 0,
+      phase: 0, timer: isArcade() ? 1.6 * bossInterval() : 1.6, spiralAngle: 0,
       chargeState: "idle", chargeTarget: { x: W / 2, y: H / 2 }, chargeTimer: 0,
       score: 1500, xp: 180, dmg: 32, color: "#ef4444", flash: 0
     };
@@ -1256,13 +1313,16 @@
     }
   }
 
-  function gainXp(amount) {
-    player.xp += amount;
+  function gainXp(amount, fromCrystal = false) {
+    // Denser waves should make survival harder, not hand out extra levels.
+    const multiplier = isArcade() && fromCrystal ? {easy:.90, normal:.80, hard:.66}[runDifficulty] : 1;
+    player.xp += Math.max(1, Math.round(amount * multiplier));
     score += Math.round(amount * 0.5);
     while (player.xp >= player.xpNext) {
       player.xp -= player.xpNext;
       player.lvl += 1;
-      player.xpNext = Math.round(45 + player.lvl * 22 + Math.pow(player.lvl, 1.45) * 4);
+      const oldCurve = 45 + player.lvl * 22 + Math.pow(player.lvl, 1.45) * 4;
+      player.xpNext = Math.round(oldCurve * (runDay === null ? 1.28 : 1));
       pendingLevelUps += 1;
     }
     if (pendingLevelUps > 0 && mode === "playing" && victoryTimer <= 0) openLevelUp();
@@ -1278,11 +1338,21 @@
     }
     $("levelup-lvl").textContent = String(player.lvl - pendingLevelUps);
 
-    const available = shipUpgrades(player.shipId).filter(u => (upgradeCounts[u.id] || 0) < u.max);
+    const available = shipUpgrades(player.shipId).filter(u => (upgradeCounts[u.id] || 0) < u.max)
+      .map(u => runDay === null && UPGRADE_BALANCE[u.id] ? {...u, ...UPGRADE_BALANCE[u.id]} : u);
     const pool = reroll ? available.filter(u => !upgradeChoices.includes(u.id)) : [...available];
     const chosen = [];
     const signature = pool.findIndex(u => u.id === "specialty");
-    if (signature >= 0) chosen.push(pool.splice(signature, 1)[0]);
+    if (signature >= 0 && (runDay !== null || upgradesTaken % 2 === 0)) chosen.push(pool.splice(signature, 1)[0]);
+    if (runDay === null) {
+      // Different choices, not three closely related damage bonuses.
+      const randomFrom = predicate => {
+        const eligible = pool.map((u,i) => predicate(u.id) ? i : -1).filter(i => i >= 0);
+        if (eligible.length) chosen.push(pool.splice(eligible[Math.floor(Math.random() * eligible.length)], 1)[0]);
+      };
+      randomFrom(id => COMBAT_UPGRADES.has(id) && (chosen[0]?.id !== "specialty" || id !== SPECIALTY_TWIN[player.shipId]));
+      randomFrom(id => !COMBAT_UPGRADES.has(id) && id !== "specialty" && (chosen[0]?.id !== "specialty" || id !== SPECIALTY_TWIN[player.shipId]));
+    }
     while (chosen.length < 3 && pool.length > 0) {
       const idx = Math.floor(Math.random() * pool.length);
       chosen.push(pool.splice(idx, 1)[0]);
@@ -1320,6 +1390,7 @@
         if (mode !== "levelup" || btn.parentElement !== upgradeGrid) return;
         u.apply(player);
         upgradeCounts[u.id] = curr + 1;
+        upgradesTaken++;
         A.click();
         burst(player.x, player.y, "#ffc83a", 16, 170);
         if (pendingLevelUps > 0) {
@@ -1357,7 +1428,7 @@
         elite.hp = elite.maxHp = Math.round(elite.hp * 1.12);
       }
       // Petita cura de respir en canviar d'onada
-      player.hp = Math.min(player.maxHp, player.hp + 15);
+      player.hp = Math.min(player.maxHp, player.hp + difficulty().repair);
     }
   }
 
@@ -1512,7 +1583,8 @@
       player.arcTimer -= dt;
       if (player.arcTimer <= 0) {
         player.arcTimer = Math.max(0.95, 2.1 - player.arcLvl * 0.24);
-        const first = nearestEnemy(player.x, player.y, 320);
+        const reach = isArcade() ? Math.max(390, arcadeY() * .76) + 35 * player.arcLvl : 320;
+        const first = nearestEnemy(player.x, player.y, reach);
         if (first) {
           const visited = new Set([first]);
           const chain = [{ x: player.x, y: player.y }, { x: first.x, y: first.y }];
@@ -1586,7 +1658,7 @@
         } else if (wave === 1) {
           spawnEnemy(r < 0.72 ? "scout" : "rock");
         } else if (wave === 2) {
-          spawnEnemy(r < 0.48 ? "scout" : r < 0.76 ? "rock" : "swarm");
+          spawnEnemy(r < 0.48 ? "scout" : r < 0.76 ? "rock" : runDay === null && r > .88 ? "shooter" : "swarm");
         } else if (wave === 3 && !boss) {
           spawnEnemy(r < 0.36 ? "scout" : r < 0.58 ? "shooter" : r < 0.8 ? "swarm" : "rock");
         } else {
@@ -1614,6 +1686,15 @@
       player.vx = player.dashDir.x * player.speed * 3.1;
       player.vy = player.dashDir.y * player.speed * 3.1;
       if (!reduceMotion.matches) afterimages.push({ x: player.x, y: player.y, angle: player.angle, life: 0.2 });
+    } else if (isArcade() && touchTargetX !== null) {
+      // Absolute position, not a velocity joystick. Bound each step so a
+      // distant tap does not warp through an enemy or a projectile.
+      const distance = touchTargetX - player.x;
+      const limit = Math.min(20, player.speed * 4.2 * dt);
+      const step = Math.sign(distance) * Math.min(limit, Math.abs(distance));
+      player.vx = dt ? step / dt : 0;
+      player.vy = 0;
+      if (touchMoveId === null && Math.abs(distance) < .001) touchTargetX = null;
     } else {
       let mx = 0, my = 0;
       if (joyVec.x || joyVec.y) { mx = joyVec.x; my = joyVec.y; }
@@ -1692,7 +1773,8 @@
         if (e.dead || b.hits.has(e)) continue;
         if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) {
           b.hits.add(e);
-          damageEnemy(e, b.dmg, b.color);
+          const bossBonus = e.isBoss && b.kind === "laser" && runDay === null ? 1 + .10 * player.pierce : 1;
+          damageEnemy(e, b.dmg * bossBonus, b.color);
           burst(b.x, b.y, b.color, 3, 75);
           if (b.pierce > 0) b.pierce -= 1;
           else { bullets.splice(i, 1); break; }
@@ -1737,8 +1819,7 @@
       } else if (e.type === "shooter") {
         if (dist > 250) { e.x += (dx / dist) * e.speed * motionDt; e.y += (dy / dist) * e.speed * motionDt; }
         else if (dist < 160) { e.x -= (dx / dist) * e.speed * 0.7 * motionDt; e.y -= (dy / dist) * e.speed * 0.7 * motionDt; }
-        e.fireCd -= dt;
-        if (e.fireCd <= 0) {
+        if (tickEnemyGun(e, dt)) {
           e.fireCd = Math.max(1.5, 2.6 - wave * 0.12);
           const a = Math.atan2(dy, dx);
           enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * 210, vy: Math.sin(a) * 210, r: 6, dmg: 14, color: "#e879f9", life: 4 });
@@ -1746,8 +1827,7 @@
       } else if (e.type === "cruiser") {
         e.x += (dx / dist) * e.speed * motionDt;
         e.y += (dy / dist) * e.speed * motionDt;
-        e.fireCd -= dt;
-        if (e.fireCd <= 0) {
+        if (tickEnemyGun(e, dt)) {
           e.fireCd = 2.6;
           for (let k = -1; k <= 1; k++) {
             const a = Math.atan2(dy, dx) + k * 0.28;
@@ -1780,7 +1860,7 @@
       }
       if (d < player.radius + g.r + 6) {
         A.xp();
-        gainXp(g.val);
+        gainXp(g.val, true);
         gems.splice(i, 1);
         if (mode !== "playing") return;
       }
@@ -1794,6 +1874,11 @@
       if (isArcade()) p.y = Math.min(player.y, p.y + 215 * dt);
       if (p.life <= 0) { pickups.splice(i, 1); continue; }
       const d = Math.hypot(player.x - p.x, player.y - p.y);
+      if (player.pickupMagnet && d < player.pickupMagnet + player.radius + 22 && d > 1) {
+        const pull = Math.min(d, 325 * dt);
+        p.x += (player.x - p.x) / d * pull;
+        p.y += (player.y - p.y) / d * pull;
+      }
       if (d < player.radius + 22) {
         A.pickup();
         if (p.kind === "heal") {
@@ -1884,8 +1969,11 @@
     b.x += (targetX - b.x) * Math.min(1, dt * 2.2);
     b.y += (targetY - b.y) * Math.min(1, dt * 2.2);
 
-    b.timer -= dt;
+    const interval = bossInterval();
+    b.timer -= dt / interval;
+    b.fireCue = 1 - Math.min(1, Math.max(0, b.timer * interval) / .36);
     if (b.timer <= 0) {
+      b.fireCue = 0;
       b.phase = (b.phase + 1) % 3;
       if (b.phase === 0) {
         // Ventall dirigit
@@ -2149,22 +2237,6 @@
     // Enemics
     for (const e of enemies) drawEnemy(e);
 
-    // Projectils enemics
-    for (const eb of enemyBullets) {
-      ctx.save();
-      ctx.fillStyle = eb.color;
-      ctx.shadowColor = eb.color;
-      ctx.shadowBlur = 10;
-      ctx.beginPath();
-      ctx.arc(eb.x, eb.y, eb.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(eb.x, eb.y, eb.r * 0.42, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
     // Llamps en cadena
     for (const arc of lightningArcs) {
       ctx.save();
@@ -2233,6 +2305,9 @@
     }
     ctx.globalAlpha = 1;
 
+    // Danger is drawn over sparks and friendly shots, without a screen flash.
+    for (const eb of enemyBullets) drawHostileShot(eb);
+
     // Nombres de dany
     ctx.font = "800 13px system-ui,sans-serif";
     ctx.textAlign = "center";
@@ -2246,7 +2321,7 @@
     ctx.globalAlpha = 1;
 
     // Joystick tàctil flotant
-    if (touchMoveId !== null && mode === "playing") {
+    if (!isArcade() && touchMoveId !== null && mode === "playing") {
       ctx.save();
       ctx.strokeStyle = "rgba(56, 189, 248, .48)";
       ctx.lineWidth = 2.5;
@@ -2307,6 +2382,68 @@
     ctx.restore();
   }
 
+  function drawHostileShot(eb) {
+    const r = eb.r;
+    ctx.save();
+    ctx.translate(eb.x, eb.y);
+    ctx.rotate(Math.atan2(eb.vy, eb.vx));
+    // Pale-edged pink diamonds contrast with the player's long yellow beams
+    // and the small angular XP crystals. The trail is decorative.
+    ctx.fillStyle = "rgba(255,60,130,.26)";
+    ctx.beginPath();
+    ctx.moveTo(-2.5 * r, 0);
+    ctx.lineTo(-.5 * r, -.48 * r);
+    ctx.lineTo(-.5 * r, .48 * r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(r + 1, 0);
+    ctx.lineTo(0, -.92 * r);
+    ctx.lineTo(-r - 1, 0);
+    ctx.lineTo(0, .92 * r);
+    ctx.closePath();
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#230a1d";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.fillStyle = "#ff397f";
+    ctx.fill();
+    ctx.strokeStyle = "#ffe0ed";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "#fff4fa";
+    ctx.beginPath();
+    ctx.arc(.15 * r, 0, .30 * r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFireCue(e) {
+    if (!e.fireCue || (e.isBoss && e.chargeState !== "idle")) return;
+    const a = isArcade() ? Math.PI / 2 : Math.atan2(player.y - e.y, player.x - e.x);
+    const focus = e.fireCue;
+    ctx.save();
+    ctx.translate(e.x + Math.cos(a) * e.r * .65, e.y + Math.sin(a) * e.r * .65);
+    const reach = 12 + (e.isBoss ? 10 : 4) * (1 - focus);
+    ctx.globalAlpha = .45 + focus * .55;
+    ctx.strokeStyle = "#ff5a9c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, reach, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#fff1f6";
+    ctx.strokeStyle = "#460f2d";
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(6, 0);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(-6, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawEnemy(e) {
     ctx.save();
     ctx.translate(e.x, e.y);
@@ -2318,6 +2455,7 @@
     else if (player) ctx.rotate(Math.atan2(player.y - e.y, player.x - e.x) + Math.PI / 2);
     NovaArt.drawEnemy(ctx, type, t, {radius: e.r, flash: e.flash > 0, elite: e.elite});
     ctx.restore();
+    drawFireCue(e);
     if (e.elite) {
       ctx.fillStyle = "#fef3c7";
       ctx.font = "800 10px system-ui,sans-serif";
