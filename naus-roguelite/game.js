@@ -105,12 +105,23 @@
     return true;
   }
   const MISSIONS = {
-    arcade: { name: "Normal · Arcade", duration: 22, waves: 5, bossHp: 1120 },
+    arcade: { name: "Normal · Arcade", duration: 24, waves: 6, bossHp: 1120 },
     quick: { name: "Exprés", duration: 26, waves: 4, bossHp: 1120 },
     classic: { name: "Clàssic", duration: 32, waves: 6, bossHp: 1650 },
     sectors: { name: "Sectors", duration: 28, waves: 5, bossHp: 1470 },
     daily: { name: "Repte diari", duration: 27, waves: 5, bossHp: 1380 }
   };
+  const ARCADE_WAVES = [
+    { interval: 2.45, guns: 1, shipTypes: ["scout", "rock", "scout"] },
+    { interval: 2.26, guns: 1, shipTypes: ["scout", "shooter", "rock"] },
+    { interval: 2.10, guns: 2, shipTypes: ["shooter", "scout", "cruiser", "rock"] },
+    { interval: 1.94, guns: 2, shipTypes: ["scout", "cruiser", "shooter", "rock"] },
+    { interval: 1.78, guns: 3, shipTypes: ["shooter", "cruiser", "scout", "shooter", "rock"] }
+  ];
+  const arcadeWave = () => ARCADE_WAVES[Math.min(ARCADE_WAVES.length - 1, wave - 1)];
+  const rangedShip = type => type === "shooter" || type === "cruiser";
+  const narrowArcade = () => W < 760;
+  const activeGunners = () => enemies.filter(e => !e.dead && rangedShip(e.type));
   const SECTORS = [
     { type: "supply", label: "Balisa de subministraments", hint: "Vola fins a la balisa blava" },
     { type: "ion", label: "Tempesta iònica", hint: "Surt dels cercles abans que s’encenguin" },
@@ -359,7 +370,7 @@
     dailyRefreshDay = day;
     const dailyBest = stats.daily?.day === day ? stats.daily.score : 0;
     const hints = {
-      arcade: "Quatre onades d’esquadrons i un cap final. Mou-te per la part inferior i dispara sempre cap amunt.",
+      arcade: "Cinc onades cada cop més intenses i un cap final. Mou-te per la part inferior i dispara sempre cap amunt.",
       quick: "Tres onades curtes i el cap final. Ideal per a una partida ràpida.",
       classic: "Cinc onades i el cap final. El recorregut original de NOVA.",
       sectors: "La flota Ressò ha quedat atrapada darrere un cementiri de naus. Obre-li pas abans que arribi el Devorador. Rècord: " + (stats.sectorBest ?? 0).toLocaleString("ca-ES") + ".",
@@ -903,7 +914,7 @@
     runRule = today?.rule ?? null;
     player = createPlayer(shipId);
     runRule?.apply(player);
-    if (runDay === null) player.xpNext = isArcade() ? 54 : mission === MISSIONS.quick ? 47 : 58;
+    if (runDay === null) player.xpNext = isArcade() ? 72 : mission === MISSIONS.quick ? 47 : 58;
     if (selectedMission !== "classic") player.invuln = 0.9;
     bullets = [];
     enemyBullets = [];
@@ -1120,16 +1131,29 @@
 
   function spawnArcadeFormation() {
     const n = formation++;
+    const config = arcadeWave();
     const count = boss ? 1 : wave >= 3 || n % 3 === 2 ? 3 : 2;
     const armed = runDifficulty === "hard" ? n >= 2 : runDifficulty === "normal" && n >= 4;
-    const types = wave === 1 ? (armed ? ["scout", "rock", "shooter"] : ["scout", "rock", "scout"])
-      : wave === 2 ? ["scout", "shooter", "rock"] : ["scout", "shooter", "scout", "cruiser", "rock"];
+    const types = wave === 1 && armed ? ["scout", "rock", "shooter"] : config.shipTypes;
     const lanes = [[.22, .45, .68], [.78, .55, .32], [.50, .26, .74]];
     for (let i = 0; i < count; i++) {
-      const type = types[(n + i) % types.length];
+      let type = types[(n + i) % types.length];
+      let entryX = W * lanes[n % lanes.length][i];
+      if (rangedShip(type)) {
+        const gunners = activeGunners();
+        const cap = boss ? 1 : config.guns;
+        const side = entryX < W / 2 || (entryX === W / 2 && n % 2 === 0);
+        const outer = side ? [.19, .81, .34, .66] : [.81, .19, .66, .34];
+        const positions = !narrowArcade() ? [entryX, W * .22, W * .50, W * .78]
+          : wave <= 2 && runDifficulty === "easy" ? [entryX, ...outer.map(r => W * r)] : outer.map(r => W * r);
+        const separation = Math.min(115, W * (narrowArcade() ? .17 : .2));
+        const open = positions.find(x => gunners.every(e => Math.abs(e.entryX - x) >= separation));
+        if (gunners.length >= cap || open === undefined) type = "scout";
+        else entryX = open;
+      }
       spawnEnemy(type);
       const e = enemies[enemies.length - 1];
-      e.entryX = e.x = W * lanes[n % lanes.length][i];
+      e.entryX = e.x = entryX;
       e.y = -e.r - 10 - (n % 3 === 2 ? i * 18 : (i % 2) * 8);
     }
   }
@@ -1147,19 +1171,24 @@
     const r = e.r + 9;
     const sway = e.type === "scout" ? 36 : 18;
     e.x = Math.min(W - r, Math.max(r, e.entryX + Math.sin(e.pathAge * 1.8) * sway));
-    const holdY = Math.max(60, arcadeY() * e.apex);
-    if (e.type === "rock") e.rot += e.rotSpeed * dt;
-    if (e.type === "shooter" || e.type === "cruiser") {
-      if (e.pathAge < 9 && e.y >= holdY) {
-        if (tickEnemyGun(e, dt)) {
-          e.fireCd = e.type === "cruiser" ? 2.7 : 2.15;
-          const aim = Math.atan2(e.x - player.x, Math.max(60, player.y - e.y));
-          arcadeVolley(e, e.type === "cruiser" ? [-.36, 0, .36] : [aim], 205, e.type === "cruiser" ? 16 : 12, "#e879f9");
-        }
-        return;
+    if (rangedShip(e.type)) {
+      // The gunners keep a firing line above the player. They don't dive
+      // towards the bottom, even if a fight with them lasts several waves.
+      const ceiling = Math.max(52, arcadeY() - 96);
+      const holdY = Math.min(ceiling, Math.max(58, arcadeY() * (e.type === "cruiser" ? .48 : .39)));
+      const approach = Math.min(105, e.speed * .42 + H * .044);
+      e.y = Math.min(holdY, e.y + approach * dt);
+      if (e.y < (narrowArcade() ? holdY * .64 : holdY - .1)) { e.fireCue = 0; return; }
+      if (tickEnemyGun(e, dt)) {
+        e.fireCd = e.type === "cruiser" ? 2.7 : 2.15;
+        const aim = Math.atan2(e.x - player.x, Math.max(60, player.y - e.y));
+        const focus = Math.max(-1.06, Math.min(1.06, aim));
+        const fan = !narrowArcade() || runDifficulty === "easy" ? [-.36, 0, .36] : [focus - .27, focus, focus + .27];
+        arcadeVolley(e, e.type === "cruiser" ? fan : [narrowArcade() ? focus : aim], 205, e.type === "cruiser" ? 16 : 12, "#e879f9");
       }
+      return;
     }
-    e.fireCue = 0;
+    if (e.type === "rock") e.rot += e.rotSpeed * dt;
     // A formation passes through once; it never pursues the player along the floor.
     e.y += dt * Math.min(195, e.speed * .68 + H * .075);
   }
@@ -1168,7 +1197,7 @@
     const holdY = Math.max(60, Math.min(160, arcadeY() * .28));
     if (b.y < holdY - 5) { b.y += Math.min(115 * dt, holdY - b.y); return; }
     b.y += (holdY - b.y) * Math.min(1, dt * 2);
-    const targetX = W / 2 + Math.sin(runTime * .95) * Math.min(W * .29, 250);
+    const targetX = W / 2 + Math.sin(runTime * (narrowArcade() ? .90 : .95)) * Math.min(W * .29, narrowArcade() ? 170 : 250);
     b.x += (targetX - b.x) * Math.min(1, dt * 3);
     b.timer -= dt;
     b.fireCue = 1 - Math.min(1, Math.max(0, b.timer) / .36);
@@ -1188,7 +1217,7 @@
     const mult = endless ? 1 + (wave - mission.waves) * 0.45 : 1;
     const hp = Math.round(mission.bossHp * mult * difficulty().hp);
     boss = {
-      type: "boss", isBoss: true,
+      type: "boss", isBoss: true, arrivedAt: runTime,
       x: W / 2, y: -90, vx: 0, vy: 0, r: 48,
       hp, maxHp: hp, speed: 78,
       phase: 0, timer: isArcade() ? 1.6 * bossInterval() : 1.6, spiralAngle: 0,
@@ -1315,14 +1344,16 @@
 
   function gainXp(amount, fromCrystal = false) {
     // Denser waves should make survival harder, not hand out extra levels.
-    const multiplier = isArcade() && fromCrystal ? {easy:.90, normal:.80, hard:.66}[runDifficulty] : 1;
+    const narrowAdjust = Math.max(.60, Math.min(1, .60 + (W - 390) / 1230));
+    const multiplier = isArcade() && fromCrystal
+      ? {easy:.90, normal:.80, hard:.66}[runDifficulty] * (endless ? 1 : narrowAdjust) : 1;
     player.xp += Math.max(1, Math.round(amount * multiplier));
     score += Math.round(amount * 0.5);
     while (player.xp >= player.xpNext) {
       player.xp -= player.xpNext;
       player.lvl += 1;
       const oldCurve = 45 + player.lvl * 22 + Math.pow(player.lvl, 1.45) * 4;
-      player.xpNext = Math.round(oldCurve * (runDay === null ? 1.28 : 1));
+      player.xpNext = Math.round(oldCurve * (runDay === null ? isArcade() && !endless ? 1.53 : 1.28 : 1));
       pendingLevelUps += 1;
     }
     if (pendingLevelUps > 0 && mode === "playing" && victoryTimer <= 0) openLevelUp();
@@ -1417,7 +1448,7 @@
     } else if (endless && wave % 4 === 0) {
       spawnBoss();
     } else {
-      const eliteWave = !sector && wave >= 3 && wave % 2 === 1;
+      const eliteWave = !sector && wave >= 3 && wave % 2 === 1 && (!isArcade() || activeGunners().length < arcadeWave().guns);
       showBanner(sector?.hint || (eliteWave ? `ONADA ${wave} · ENEMIC D’ELIT`
         : `ONADA ${wave}${endless ? " · INFINIT" : ` / ${mission.waves}`}`), 2.2);
       if (eliteWave) {
@@ -1648,10 +1679,11 @@
     // Spawn d'enemics
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
-      const cap = boss ? 8 : Math.min(34, 10 + wave * 4);
+      // A lengthy boss duel should not keep restocking its escorts forever.
+      const cap = boss ? (isArcade() && runTime - boss.arrivedAt > 32 ? 0 : 8) : Math.min(34, 10 + wave * 4);
       if (enemies.length < cap) {
         const rateBase = Math.max(0.45, 1.38 - wave * 0.12);
-        spawnTimer = (isArcade() ? (boss ? 4.3 : Math.max(1.5, 2.4 - wave * .19)) : boss ? 2.2 : rateBase) * (runRule?.spawnRate ?? 1) * difficulty().spawn;
+        spawnTimer = (isArcade() ? (boss ? 4.3 : arcadeWave().interval) : boss ? 2.2 : rateBase) * (runRule?.spawnRate ?? 1) * difficulty().spawn;
         const r = Math.random();
         if (isArcade()) {
           spawnArcadeFormation();
