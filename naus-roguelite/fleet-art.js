@@ -250,10 +250,198 @@
     img.src = uri;
     return [id,img];
   }));
-  function drawShip(ctx, id, time = 0, { dash = false, flash = false, thrust = .45, steady = false } = {}) {
+  // Visible hardpoints follow the position of each hull's existing ribs and pylons.
+  const partMount = {
+    falco: { gun: [16.4, 2.8], plate: [7.6, 3], tail: [10.5, 14] },
+    vespera: { gun: [21.8, -8], plate: [8.6, 5], tail: [13, 14] },
+    bastio: { gun: [19.9, -4.5], plate: [9.4, 2], tail: [10, 15] },
+    llamp: { gun: [19.6, -7], plate: [8.6, 4], tail: [11.4, 14] },
+    ariet: { gun: [21.1, -6.5], plate: [10.2, 4], tail: [11.3, 16] }
+  };
+  const partColors = {
+    twin: ["#ffe0a2","#937657","#392a26","#fbbe55"],
+    plasma: ["#e6cff8","#916595","#3d2753","#f3abfa"],
+    ion: ["#b6f2ec","#527984","#183b48","#79f9eb"],
+    salvo: ["#ffe0c1","#b57557","#5b332f","#ff875c"],
+    lattice: ["#edcf9f","#ab8666","#493f3c","#ffd791"],
+    ceramic: ["#e5f1f3","#8699b5","#33435c","#b6e0ff"],
+    aegis: ["#cfdbf9","#587e9d","#23365c","#6bf5fd"],
+    booster: ["#d9e7f2","#628caa","#293d55","#74dcff"],
+    rocket: ["#f3d09e","#8b624c","#543630","#ffb66c"],
+    resonator: ["#e2cbff","#7b7fb7","#342a65","#c8b1ff"]
+  };
+  const equipmentCache = new Map();
+  function equipmentLayer(id, parts) {
+    const mount = partMount[id] || partMount.falco;
+    const mountId = partMount[id] ? id : "falco";
+    const allowed = (id, list) => list.includes(id) ? id : "";
+    const weapon = allowed(parts.weapon,["twin","plasma","ion","salvo"]);
+    const shell = allowed(parts.hull,["lattice","ceramic","aegis"]);
+    const utility = allowed(parts.utility,["booster","rocket","resonator"]);
+    if (!weapon && !shell && !utility) return null;
+    const key = [mountId, weapon, shell, utility].join("/");
+    if (equipmentCache.has(key)) return equipmentCache.get(key);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 192;
+    const ctx = canvas.getContext("2d");
+    ctx.translate(96,96);
+    ctx.scale(3,3);
+    ctx.lineJoin = ctx.lineCap = "round";
+    const path = (d, fill, stroke = "#152031", width = .64) => {
+      const p = new Path2D(d);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(p); }
+      if (stroke) { ctx.lineWidth = width; ctx.strokeStyle = stroke; ctx.stroke(p); }
+    };
+    const pip = (x,y,color,r=.74) => {
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    };
+    const mirrored = (anchor, paint) => {
+      for (const flip of [-1,1]) {
+        ctx.save();
+        ctx.scale(flip,1);
+        ctx.translate(...anchor);
+        paint();
+        ctx.restore();
+      }
+    };
+    const finish = ([light,mid,dark,glow]) => {
+      const sheen = ctx.createLinearGradient(-5,-6,5,4);
+      sheen.addColorStop(0,dark);
+      sheen.addColorStop(.21,mid);
+      sheen.addColorStop(.43,light);
+      sheen.addColorStop(.57,mid);
+      sheen.addColorStop(1,dark);
+      return { sheen, light, mid, dark, glow };
+    };
+
+    if (shell) mirrored(mount.plate, () => {
+      const {sheen,light,dark,glow} = finish(partColors[shell]);
+      if (shell === "lattice") {
+        path("M-3-7L1-8 5-4 5 4 2 9-2 7-4 3Z",sheen);
+        path("M-2-4L1-5 3-2 3 3 1 6-2 4Z",dark);
+        path("M-1-3L2 2M0 4L2-1",null,glow,.62);
+        pip(1,-6,light); pip(1,7,light);
+      } else if (shell === "ceramic") {
+        path("M-5-7L-1-9 4-7 6-4 5 1 2 3-4 1Z",sheen);
+        path("M-4 2L1 4 5 2 5 7 2 11-2 10-5 6Z",sheen);
+        path("M-3-6L-1-7 3-6M-3 5L-1 8 2 9",null,light,.7);
+        path("M0-2l3-1M0 6l3-1",null,"#48788f",.7);
+      } else {
+        path("M-4-10L0-12 6-9 8-4 7 5 3 11-2 13-5 7-6-3Z",sheen);
+        path("M-2-8L1-9 5-6 5 4 1 9-2 8-3 3Z",dark);
+        path("M-1-6L3-6 3-3 1-1 3 1 3 4 0 7",null,glow,1.02);
+        pip(-2,-7,light,.6); pip(4,6,light,.6);
+      }
+    });
+
+    if (utility) mirrored(mount.tail, () => {
+      const {sheen,light,dark,glow} = finish(partColors[utility]);
+      if (utility === "booster") {
+        path("M-3-3L-2-5H2L4-3 5 8 2 12H-2L-5 8Z",sheen);
+        path("M-2-2H2L2.5 5H-2.5Z",dark);
+        path("M-3 7H3L2 10H-2Z",glow);
+        path("M-2 8H2",null,light,.65);
+      } else if (utility === "rocket") {
+        path("M-5 1L-2-5 1-7 4-3 5 6 2 10H-3L-5 7Z",sheen);
+        path("M1-5L2-3 2 4 0 6-2 4V-2Z",light);
+        path("M-3 6H3L2 8H-2Z",glow);
+        path("M-2 2H2",null,dark,.72);
+      } else {
+        path("M-5-3L0-6 5-3 6 5 4 9 0 12-4 9-6 5Z",sheen);
+        path("M-3 0L0-2 3 0 3 5 0 8-3 5Z",dark);
+        path("M-2 2L0 0 2 2V4L0 6-2 4Z",glow,null);
+        path("M-4 6L-2 9M4 6L2 9",null,light,.76);
+      }
+    });
+
+    if (weapon) mirrored(mount.gun, () => {
+      const {sheen,light,dark,glow} = finish(partColors[weapon]);
+      path("M-8 4L-4 0 2 0 4 3 3 7-3 9-7 8Z",sheen);
+      if (weapon === "twin") {
+        path("M-3 4L-4 0V-10L-2-12H2L4-10V0L3 4Z",sheen);
+        path("M-2-13H2V-10H-2Z",glow);
+        path("M-2-8V1",null,light,1.02);
+        pip(1,2.1,dark,.91);
+      } else if (weapon === "plasma") {
+        path("M-5 2L-6-3-4-10-2-14H2L5-10 6-4 4 3 1 6-2 6Z",sheen);
+        path("M-2-10L0-12 3-9 3-3 1 0-2-2-3-7Z",dark);
+        path("M-1-9L0-10 1.5-8 1.5-2-1-3Z",glow,null);
+        path("M-4-6L-3-8M-4-2L-3-4M4-4L4-7",null,light,.7);
+      } else if (weapon === "ion") {
+        path("M-5 3L-5-3-4-14-2-17-1-15-1-8 1-8 1-15 3-17 5-14 5-3 4 3 1 6-2 6Z",sheen);
+        path("M-3-13V-5L-1-2H1L3-5V-13",null,glow,1.17);
+        path("M-2-4L1-6-1-8 2-10",null,light,.75);
+        pip(0,2.5,glow,1.18);
+      } else {
+        path("M-6 3L-7-8-4-13H4L7-8 6 3 3 7H-3Z",sheen);
+        path("M-4 1L-5-7-3-10H3L5-7 4 1Z",dark);
+        for (const x of [-2,2]) for (const y of [-7,-2]) {
+          pip(x,y,light,1.48);
+          pip(x,y,glow,.95);
+        }
+        path("M-3 3H3L2 5H-2Z",glow,null);
+      }
+    });
+    if (equipmentCache.size >= 64) equipmentCache.delete(equipmentCache.keys().next().value);
+    equipmentCache.set(key,canvas);
+    return canvas;
+  }
+
+  // Render the actual component on a blueprint, without resizing or altering the ship in flight.
+  function drawPart(ctx, slot, id, width, height) {
+    const source = id ? equipmentLayer("falco", {[slot]:id}) : null;
+    ctx.clearRect(0,0,width,height);
+    if (!source) {
+      ctx.save();
+      ctx.translate(width/2,height/2);
+      ctx.strokeStyle="#66849c";
+      ctx.setLineDash([4,3]);
+      const r=Math.min(width,height)*.23;
+      ctx.beginPath();
+      for (let i=0;i<6;i++) {
+        const a=i*Math.PI/3;
+        const x=Math.cos(a)*r,y=Math.sin(a)*r;
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      }
+      ctx.closePath();ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    const mount=partMount.falco[{weapon:"gun",hull:"plate",utility:"tail"}[slot]];
+    const [x,y]=mount;
+    // Crop around the starboard mounting point to display a full individual component.
+    const [left,top,w,h]=slot==="weapon"?[-9,-19,18,30]:slot==="hull"?[-8,-14,18,30]:[-8,-9,16,24];
+    const scale=Math.min(width*.80/w,height*.92/h);
+    const dw=w*scale, dh=h*scale;
+    ctx.drawImage(source,96+(x+left)*3,96+(y+top)*3,w*3,h*3,(width-dw)/2,(height-dh)/2,dw,dh);
+  }
+
+  function equipmentPlume(ctx,id,utility,time,thrust,steady) {
+    const tint = utility === "booster" ? "#55c8ff" : utility === "rocket" ? "#ff9d60" : utility === "resonator" ? "#b493ff" : null;
+    if (!tint || thrust <= .07) return;
+    const [x,y] = (partMount[id] || partMount.falco).tail;
+    const flicker = steady ? 1 : .86 + Math.sin(time*46)*.14;
+    const length = (3 + thrust*11)*flicker;
+    for (const k of [-1,1]) {
+      const sx = x*k, sy = y+9;
+      const plume = ctx.createLinearGradient(sx,sy,sx,sy+length);
+      plume.addColorStop(0,tint);
+      plume.addColorStop(1,tint+"00");
+      ctx.fillStyle = plume;
+      ctx.beginPath();
+      ctx.moveTo(sx-2.4,sy);
+      ctx.quadraticCurveTo(sx-1.6,sy+length*.62,sx,sy+length);
+      ctx.quadraticCurveTo(sx+1.6,sy+length*.62,sx+2.4,sy);
+      ctx.fill();
+    }
+  }
+
+  function drawShip(ctx, id, time = 0, { dash = false, flash = false, thrust = .45, steady = false, parts = null } = {}) {
     const model = ships[id] ?? ships.falco;
     ctx.save();
     shipExhaust(ctx,model,time,dash,Math.max(0,Math.min(1,thrust)),steady);
+    if (parts) equipmentPlume(ctx,id,parts.utility,time,dash ? 1 : thrust,steady);
     const im = fleetRasters[id] ?? fleetRasters.falco;
     if (im.complete && im.naturalWidth) {
       if (flash) ctx.filter = "brightness(1.63) saturate(.72)";
@@ -261,6 +449,8 @@
     } else {
       hull(ctx,model,flash,1.3);
     }
+    const gear = parts && equipmentLayer(id,parts);
+    if (gear) ctx.drawImage(gear,-32,-32,64,64);
     ctx.restore();
   }
   const sizes={scout:14,swarm:10,shooter:17,cruiser:28,rock:24,boss:48};
@@ -285,7 +475,133 @@
     };
     img.src = uri;
   }
-  function drawEnemy(ctx, id, time = 0, { radius, flash = false, elite = false } = {}) {
+  // Campaign hulls are rendered once and cached in alpha canvases. Their outlines,
+  // plate seams, and hardpoints are native vector artwork, not palette swaps.
+  const campaignHull = [
+    {edge:"#dfd7af", glow:"#ffb35b", dark:"#413a3b", mid:"#917261", lit:"#eee3b9",
+      shape:"M-36 25-43 9-39-19-29-32-12-31-9-24H9L12-31 29-32 39-19 43 9 36 25H25L22 16 15 19 10 34 0 42-10 34-15 19-22 16-25 25Z",
+      center:"M-10-25H10L19-9 13 24 0 40-13 24-19-9Z",
+      port:"M-29-32-17-31-13-19-18 7-25 20H-35L-40 8-36-17Z",
+      inset:"M-33-19-24-25-20-20-23 4-28 13H-34L-36 5Z",
+      seam:"M-37-15-28-20-22-20 M-36 3l11-3 M-32 14l5-3 M-8-20l-5 12 3 19 M-8 22l8 13",
+      chip:"M-33-12l8-5-1 5-8 6Z M-32 5l7-1-2 4-5 1Z", motors:[[-26,-29,3.8,13],[26,-29,3.8,13]]},
+    {edge:"#dcc19b",glow:"#ff8746",dark:"#4d2727",mid:"#9b5b40",lit:"#d9ad7b",
+      shape:"M-37-28-22-35-16-26H16L22-35 37-28 44-15 43 17 34 25 31 39 22 40 17 33H-17L-22 40-31 39-34 25-43 17-44-15Z",
+      center:"M-16-26H16L27-12V16L17 32H-17L-27 16V-12Z",
+      port:"M-37-27-25-30-20-18-27-9-30 20-40 14-41-12Z M-32 23l10 2 4 7-5 6-7-2Z",
+      inset:"M-37-20l8-4 4 4-6 7-2 20-5-2Z",
+      seam:"M-35-10h8 M-36-4h8 M-36 2h7 M-35 8h6 M-20-6l3-12 9-5 M-20 12l8 12H0",
+      chip:"M-36 12l7 2-1 5-7-3Z M-27 27l5 2 1 4-4 2Z",motors:[[-31,-29,4.2,12],[0,-25,4.8,10],[31,-29,4.2,12]]},
+    {edge:"#e2c7ff",glow:"#b47cff",dark:"#302148",mid:"#5d4c82",lit:"#b6a3d8",
+      shape:"M-46-27Q-29-26-12-13L-7-27 0-35 7-27 12-13Q29-26 46-27L43-10Q36 14 19 29L13 22 8 26 0 43-8 26-13 22-19 29Q-36 14-43-10Z",
+      center:"M0-34 7-25 12 10 7 28 0 42-7 28-12 10-7-25Z",
+      port:"M-45-26Q-28-24-11-9L-13 9-19 28Q-36 11-42-10Z",
+      inset:"M-42-22Q-27-20-15-9L-16 7-21 19Q-32 10-38-9Z",
+      seam:"M-40-18Q-29-15-18-5 M-34-4Q-27 3-20 4 M-28 7l7 6 M-8 13l4 15",
+      chip:"M-43-24l8 3 1 3-8-2Z M-23 10l4 2-2 6-3-4Z",motors:[[-37,-22,2.1,13],[0,-33,2.5,9],[37,-22,2.1,13]]},
+    {edge:"#d2f3ff",glow:"#57dafa",dark:"#28415c",mid:"#58829d",lit:"#c8e8ed",
+      shape:"M0-41 22-33 42-15 41 13 33 31 24 35 14 24 6 36H-6L-14 24-24 35-33 31-41 13-42-15-22-33Z",
+      center:"M0-40 20-24 23-5 15 19 5 35H-5L-15 19-23-5-20-24Z",
+      port:"M-22-33-40-15-39 12-31 29-24 34-17 23-25 10-27-7-24-20Z",
+      inset:"M-26-22-37-14-36 10-30 22-25 26-22 22-30 7-31-8Z",
+      seam:"M-36-12l6 2 M-35 2l6 1 M-31 15l6-3 M-17-21l5 5 M-18-6l8 5 M-11 17l7 7",
+      chip:"M-36-13l7-5-2 6-5 4Z M-31 18l5-3 2 4-5 4Z",motors:[[-22,-32,3.6,13],[22,-32,3.6,13]]},
+    {edge:"#ffc3b1",glow:"#ff667b",dark:"#4e2937",mid:"#a0494c",lit:"#e3a08d",
+      shape:"M-43-19-29-28-14-24-9-36H9L14-24 29-28 43-19 46-4 39 10 32 7 31 28 25 39 17 39 13 27 9 33H-9L-13 27-17 39-25 39-31 28-32 7-39 10-46-4Z",
+      center:"M-9-36H9L17-21V5L12 27 8 34H-8L-12 27-17 5V-21Z",
+      port:"M-43-18-29-26-18-22-17-3-23 3-25 12-30 9-36 7-44-4Z M-30 5l9 1 5 14-3 16h-5l-6-10Z",
+      inset:"M-39-16l11-5 5 4-2 13-7 7h-5l-4-7Z M-26 13l4 1 2 10-2 8-4-8Z",
+      seam:"M-40-9l10-6 M-37-3l11-6 M-28 15l6-3 M-27 24l6-3 M-13-12l7-8 M-11 16l7 9",
+      chip:"M-38-4l11-6-1 3-9 6Z M-26 30l7-5-1 5-5 5Z",motors:[[-32,-25,3,14],[0,-36,3.6,10],[32,-25,3,14]]},
+    {edge:"#d6dfff",glow:"#8cfbff",dark:"#29253d",mid:"#575475",lit:"#aca5c3",
+      shape:"M0-46 12-36 17-29 31-35 40-27 46-9 45 12 33 30 25 34 20 24 17 15 13 34 6 43H-6L-13 34-17 15-20 24-25 34-33 30-45 12-46-9-40-27-31-35-17-29-12-36Z",
+      center:"M0-45 12-35 20-15 15 24 6 42H-6L-15 24-20-15-12-35Z",
+      port:"M-31-34-40-26-45-9-44 12-33 29-25 33-21 24-24 18-31 15-36 6-36-10-23-23-19-27Z",
+      inset:"M-32-29-37-24-42-9-41 11-32 24-28 26-28 22-36 12-39 5-38-13-26-25Z",
+      seam:"M-39-21l5 5 M-42-8l5 2 M-40 9l5-2 M-33 21l4-4 M-10-33l-4 14 M-11 22l5 11",
+      chip:"M-32-27l9-3-4 6-8 5Z M-38 11l4 4-1 4-4-6Z",motors:[[-32,-32,3.7,12],[0,-44,3.2,13],[32,-32,3.7,12]]},
+  ];
+  const campaignSprites = [];
+  function paintCampaignHull(model, index) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 192;
+    const c = canvas.getContext("2d");
+    c.translate(96,96);
+    c.scale(1.85,1.85);
+    c.lineJoin="round";
+    c.lineCap="round";
+    const path = (d, fill, stroke, weight=.8) => {
+      const p = new Path2D(d);
+      if (fill) { c.fillStyle=fill; c.fill(p); }
+      if (stroke) { c.strokeStyle=stroke; c.lineWidth=weight; c.stroke(p); }
+    };
+    const gradient = (x,y,x2,y2,stops) => {
+      const g = c.createLinearGradient(x,y,x2,y2);
+      for (const [stop,tint] of stops) g.addColorStop(stop,tint);
+      return g;
+    };
+    const arm = gradient(-43,-30,-16,28,[[0,model.dark],[.18,model.lit],[.37,model.mid],[.53,model.lit],[.85,model.dark],[1,"#172131"]]);
+    path(model.shape,gradient(-42,-33,40,42,[[0,model.dark],[.16,model.mid],[.46,model.dark],[.68,model.mid],[1,"#151927"]]),"#111421",3.3);
+    path(model.shape,null,model.edge,.88);
+    for (const side of [-1,1]) {
+      c.save();
+      c.scale(side,1);
+      path(model.port,arm,"#222430",.85);
+      path(model.inset,gradient(-36,-21,-21,25,[[0,model.dark],[.39,model.mid],[1,"#172130"]]),"#272835");
+      path(model.seam,null,"#141b2a",1.3);
+      c.translate(-.25,-.6);
+      c.globalAlpha=.64;
+      path(model.seam,null,model.edge,.5);
+      c.globalAlpha=.92;
+      path(model.chip,model.glow);
+      c.restore();
+    }
+    const deck = gradient(-16,-28,14,29,[[0,model.dark],[.22,model.lit],[.36,model.mid],[.52,model.dark],[.68,model.mid],[.81,model.lit],[1,model.dark]]);
+    path(model.center,deck,"#111826",1.35);
+    // End-on facing glow and bridge fitting differ for each role.
+    const sockets = [
+      "M-9-6H9l4 5-4 8H-9l-4-8Z", "M-13-7h26v12H-13Z",
+      "M0-15 6-8 7 3 0 13-7 3-6-8Z", "M0-12 9-5 8 7 0 13-8 7-9-5Z",
+      "M-10-9H10l3 5-3 5H-10l-3-5Z", "M0-15C10-15 15-8 15 2S8 17 0 17-15 12-15 2-10-15 0-15Z",
+    ];
+    path(sockets[index],"#151926",model.edge,1.05);
+    const core = c.createRadialGradient(-2,-4,0,0,0,index===5?13:9);
+    core.addColorStop(0,"#fff9e0");
+    core.addColorStop(.31,model.glow);
+    core.addColorStop(1,"#25253d");
+    const lumens=[
+      "M-9-4H9l3 3-4 4H-8l-4-4Z",
+      "M-10-5h5v8h-5Z M-2.5-5h5v8h-5Z M5-5h5v8H5Z",
+      "M0-12 4-6 5 3 0 9-5 3-4-6Z",
+      "M0-9 6-4 5 5 0 10-5 5-6-4Z",
+      "M-9-7H9l2 3-2 2H-9l-2-2Z M-5 8H5l-5 10Z",
+      "M0-12C7-12 12-7 12 2S6 14 0 14-12 10-12 2-7-12 0-12Z",
+    ];
+    path(lumens[index],core);
+    if (index===5) {
+      path("M-12 2C-6-7 2 12 12-1 M-5-11C6-6-6 5 5 12",null,model.edge,1.15);
+      path("M-10 2Q-4-4 3 4Q6 6 10 1",null,"#f7ffff",1.25);
+    }
+    return canvas;
+  }
+  function drawCampaignBoss(ctx, index, time, flash) {
+    const model = campaignHull[index];
+    let sprite = campaignSprites[index];
+    if (!sprite) sprite = campaignSprites[index] = paintCampaignHull(model,index);
+    // Engines are behind the hull at the upper edge; the boss fires downward.
+    ctx.save();
+    ctx.rotate(Math.PI);
+    const flipped = campaignEngineModels[index];
+    engines(ctx,flipped,time,false);
+    ctx.restore();
+    if (flash) ctx.filter="brightness(1.62) saturate(.72)";
+    ctx.drawImage(sprite,-52,-52,104,104);
+  }
+  const campaignEngineModels = campaignHull.map(({glow,motors})=>({
+    glow,engines:motors.map(([x,y,r,long])=>[-x,-y,r,long]),
+  }));
+
+  function drawEnemy(ctx, id, time = 0, { radius, flash = false, elite = false, bossStyle } = {}) {
     const model = hostiles[id] ?? hostiles.scout;
     const base=sizes[id] ?? sizes.scout;
     const k=radius ? radius/base : 1;
@@ -295,6 +611,11 @@
       ctx.beginPath();ctx.arc(0,0,(radius ?? base)+6,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
     }
     ctx.scale(k,k);
+    if (id === "boss" && Number.isInteger(bossStyle) && campaignHull[bossStyle]) {
+      drawCampaignBoss(ctx,bossStyle,time,flash);
+      ctx.restore();
+      return;
+    }
     engines(ctx,model,time,false);
     const im = hostileRasters[id] ?? hostileRasters.scout;
     if (im) {
@@ -311,5 +632,5 @@
     const uri = rendered[id] ?? rendered.falco;
     return `<svg xmlns="http://www.w3.org/2000/svg" class="fleet-icon" aria-hidden="true" focusable="false" width="160" height="160" viewBox="0 0 160 160"><image width="160" height="160" href="${uri}"/></svg>`;
   }
-  window.NovaArt = Object.freeze({ drawShip, drawEnemy, shipSVG });
+  window.NovaArt = Object.freeze({ drawShip, drawEnemy, shipSVG, drawPart });
 })();

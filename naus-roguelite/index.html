@@ -7,7 +7,7 @@
 <meta name="description" content="Sobreviu a onades espacials, millora la teva nau i derrota el Devorador d'Estrelles. Juga directament al navegador des de mòbil o ordinador.">
 <meta name="theme-color" content="#070a18">
 <link rel="icon" type="image/jpeg" href="../img/nova-cover.jpg">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <canvas id="game-canvas" aria-label="Camp de batalla espacial de NOVA"></canvas>
@@ -57,6 +57,7 @@
     <div id="boss-hud" class="boss-hud hidden">
       <div class="boss-name" id="boss-name">EL DEVORADOR D'ESTRELLES</div>
       <div class="boss-bar"><div id="boss-fill" class="boss-fill"></div></div>
+      <div id="boss-attack" class="boss-attack" hidden></div>
     </div>
 
     <!-- AVÍS D'ONADA / BOSS -->
@@ -90,7 +91,72 @@
 
   <!-- PANTALLA D'INICI -->
   <div id="start-screen" class="overlay">
+    <div class="menu-scroll" id="menu-scroll">
     <div class="panel start-panel">
+      <section class="menu-page" id="menu-taller" role="tabpanel" aria-labelledby="tab-taller" hidden>
+        <div class="side-heading"><p class="eyebrow">NOVA · HANGAR</p><h2>Taller</h2><p>Munta peces i tria la nau de la pròxima missió.</p></div>
+        <div class="workshop-picker">
+          <label for="workshop-ship">Nau equipada</label>
+          <select id="workshop-ship"></select>
+          <p id="workshop-specialty"></p>
+        </div>
+        <section id="workshop" class="workshop" aria-label="Peces de la nau">
+          <div class="alloy-line"><strong id="workshop-alloy"></strong><small>Guanya aliatge el primer cop que superes un nivell. Els bosses en donen el doble.</small></div>
+          <div class="workshop-head">
+            <canvas id="workshop-model" width="172" height="141" aria-label="Vista de la nau amb les peces muntades"></canvas>
+            <dl class="workshop-stats">
+              <div><dt>Casc</dt><dd id="workshop-casc"></dd></div>
+              <div><dt>Dany / tret</dt><dd id="workshop-dany"></dd></div>
+              <div><dt>Ràfegues / s</dt><dd id="workshop-ritme"></dd></div>
+              <div><dt>Escut</dt><dd id="workshop-escut"></dd></div>
+            </dl>
+          </div>
+          <div id="workshop-parts">
+            <div class="part-slot part-weapon">
+              <canvas aria-hidden="true" class="part-plate" data-part-art="weapon" width="96" height="96"></canvas>
+              <div class="part-copy"><label for="part-weapon"><span>Canó</span><strong data-installed="weapon"></strong></label><p data-desc="weapon"></p></div>
+              <select id="part-weapon" data-slot="weapon" aria-label="Tria canó"></select>
+              <div class="refit-box" data-refit-box="weapon" hidden>
+                <div class="refit-top"><span data-refit-rank tabindex="-1"></span><span data-refit-bars aria-hidden="true"></span></div>
+                <p data-refit-active hidden></p>
+                <p class="refit-delta" data-refit-delta></p>
+                <button class="btn-secondary refit-button" type="button" data-refit="weapon"></button>
+                <p class="refit-cost" data-refit-cost></p>
+              </div>
+            </div>
+            <div class="part-slot part-hull">
+              <canvas aria-hidden="true" class="part-plate" data-part-art="hull" width="96" height="96"></canvas>
+              <div class="part-copy"><label for="part-hull"><span>Blindatge</span><strong data-installed="hull"></strong></label><p data-desc="hull"></p></div>
+              <select id="part-hull" data-slot="hull" aria-label="Tria blindatge"></select>
+              <div class="refit-box" data-refit-box="hull" hidden>
+                <div class="refit-top"><span data-refit-rank tabindex="-1"></span><span data-refit-bars aria-hidden="true"></span></div>
+                <p data-refit-active hidden></p>
+                <p class="refit-delta" data-refit-delta></p>
+                <button class="btn-secondary refit-button" type="button" data-refit="hull"></button>
+                <p class="refit-cost" data-refit-cost></p>
+              </div>
+            </div>
+            <div class="part-slot part-utility">
+              <canvas aria-hidden="true" class="part-plate" data-part-art="utility" width="96" height="96"></canvas>
+              <div class="part-copy"><label for="part-utility"><span>Mòdul</span><strong data-installed="utility"></strong></label><p data-desc="utility"></p></div>
+              <select id="part-utility" data-slot="utility" aria-label="Tria mòdul"></select>
+              <div class="refit-box" data-refit-box="utility" hidden>
+                <div class="refit-top"><span data-refit-rank tabindex="-1"></span><span data-refit-bars aria-hidden="true"></span></div>
+                <p data-refit-active hidden></p>
+                <p class="refit-delta" data-refit-delta></p>
+                <button class="btn-secondary refit-button" type="button" data-refit="utility"></button>
+                <p class="refit-cost" data-refit-cost></p>
+              </div>
+            </div>
+          </div>
+          <div id="workshop-next-case" class="part-next"><canvas class="part-plate" id="next-part-art" aria-hidden="true" width="72" height="72"></canvas><div><span class="part-micro">PROPER DESBLOQUEIG</span><p id="workshop-next" class="campaign-part"></p></div></div>
+          <p id="workshop-status" role="status"></p>
+        </section>
+        <p class="pane-footnote">Les peces s’apliquen a Arcade. Vol lliure manté l’equipament original.</p>
+        <button type="button" class="btn-primary pane-return" data-menu-jugar>Torna a jugar</button>
+      </section>
+      <section class="menu-page" id="menu-jugar" role="tabpanel" aria-labelledby="tab-jugar">
+
       <a href="../" class="back-link" aria-label="Tornar al portal de Machacadron">← Els jocs de Machacadron</a>
       <div class="title-wrap">
         <img src="../img/nova-cover.jpg" alt="" class="logo-emblem" width="84" height="84">
@@ -104,7 +170,7 @@
       <fieldset class="mission-picker">
         <legend class="section-label">Modalitat</legend>
         <div class="gameplay-grid">
-          <button type="button" class="mission-card" data-gameplay="arcade" aria-pressed="true"><strong>Normal · Arcade</strong><small>Campanya · 30 nivells</small></button>
+          <button type="button" class="mission-card" data-gameplay="arcade" aria-pressed="true"><strong>Normal · Arcade</strong><small>Campanya · Frontera</small></button>
           <button type="button" class="mission-card" data-gameplay="free" aria-pressed="false"><strong>Vol lliure</strong><small>Moviment en totes direccions</small></button>
         </div>
       </fieldset>
@@ -120,6 +186,7 @@
         <div class="campaign-stops" id="campaign-stops" aria-label="Nivells del sector"></div>
         <p id="campaign-level-note" class="mission-note" aria-live="polite"></p>
         <p id="campaign-briefing" class="campaign-briefing"></p>
+        <p id="campaign-part" class="campaign-part" hidden></p>
         <p id="campaign-save-note" class="mission-note" role="status" hidden></p>
       </section>
       <fieldset id="free-missions" class="mission-picker" hidden>
@@ -147,16 +214,6 @@
         <button type="button" id="btn-play" class="btn-primary">Jugar ara</button>
         <button type="button" id="btn-menu-mute" class="btn-secondary" aria-label="Activar o silenciar so">So: Activat</button>
       </div>
-      <section class="ship-section" aria-label="Hangar de naus">
-        <div class="hangar-heading"><h2 class="section-label">Hangar</h2><span id="fleet-credits" class="fleet-credits"></span></div>
-        <div id="fleet-grid" class="ship-grid" aria-label="Tria o inspecciona una nau"></div>
-        <div class="fleet-inspect">
-          <p id="ship-detail" aria-live="polite"></p>
-          <button type="button" id="btn-buy-ship" class="btn-secondary" hidden></button>
-        </div>
-        <p id="fleet-note" class="mission-note" role="status">Guanya crèdits completant onades i derrotant enemics.</p>
-      </section>
-
       <div class="stats-strip" id="menu-stats">
         <div><strong id="stat-best">0</strong><span id="stat-best-title">Rècord</span></div>
         <div><strong id="stat-wave">0</strong><span>Millor onada</span></div>
@@ -166,6 +223,36 @@
 
       <p class="controls-note"><span class="keyboard-note">WASD o fletxes per moure’t · Espai per esquivar · E per activar l’EMP</span><span class="touch-note">Arrossega en qualsevol punt lliure per moure’t. La nau dispara sola. Prem Impuls per esquivar.</span></p>
       <button type="button" class="hand-toggle btn-ghost" data-hand-toggle hidden></button>
+      </section>
+      <section class="menu-page" id="menu-botiga" role="tabpanel" aria-labelledby="tab-botiga" hidden>
+        <div class="side-heading"><p class="eyebrow">NOVA · SUBMINISTRAMENTS</p><h2>Botiga</h2><p>Compra naus amb crèdits de partida. Cada model té una especialitat pròpia.</p></div>
+      <section class="ship-section" aria-label="Naus de la botiga">
+        <div class="hangar-heading"><h3 class="section-label">Catàleg de naus</h3><span id="fleet-credits" class="fleet-credits"></span></div>
+        <div id="fleet-grid" class="ship-grid" aria-label="Tria o inspecciona una nau"></div>
+        <div class="fleet-inspect">
+          <p id="ship-detail" aria-live="polite"></p>
+          <button type="button" id="btn-buy-ship" class="btn-secondary" hidden></button>
+        </div>
+        <p id="fleet-note" class="mission-note" role="status">Els crèdits es guanyen jugant. Les peces es guanyen a la campanya.</p>
+      </section>
+
+        <button type="button" class="btn-secondary pane-return" data-menu-taller>Obre el taller</button>
+      </section>
+    </div>
+    </div>
+    <div class="menu-dock-wrap">
+      <div class="menu-dock" role="tablist" aria-label="Pantalles de NOVA">
+        <button type="button" role="tab" id="tab-taller" aria-controls="menu-taller" aria-selected="false" tabindex="-1" data-menu-tab="0">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5a5 5 0 0 0-6 6L3 17l4 4 6-6a5 5 0 0 0 6-6l-3 3-4-4z"/></svg> Taller
+        </button>
+        <button type="button" role="tab" id="tab-jugar" aria-controls="menu-jugar" aria-selected="true" data-menu-tab="1">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 12 8-12 8z"/></svg> Joc
+        </button>
+        <button type="button" role="tab" id="tab-botiga" aria-controls="menu-botiga" aria-selected="false" tabindex="-1" data-menu-tab="2">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 2-5h14l2 5M3 9v3a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V9zM5 15v6h14v-6m-9 6v-5h4v5"/></svg> Botiga
+        </button>
+      </div>
+      <p class="swipe-hint">Llisca per canviar de pantalla</p>
     </div>
   </div>
 
@@ -174,6 +261,7 @@
     <div class="panel levelup-panel">
       <p class="eyebrow">NIVELL <span id="levelup-lvl">2</span></p>
       <h2 id="levelup-title">Tria una millora</h2>
+      <p class="upgrade-intro">S’aplica ara i dura fins al final de la missió.</p>
       <div id="upgrade-grid" class="upgrade-grid"></div>
       <button type="button" id="btn-reroll" class="btn-ghost reroll">Canviar les opcions · 1 cop per partida</button>
     </div>
@@ -200,7 +288,13 @@
       <h2 id="end-title">Nau destruïda</h2>
       <p id="end-story" class="end-story" hidden></p>
       <p id="end-extra" class="subtitle"></p>
+      <aside class="part-reward" id="end-part" hidden>
+        <canvas class="part-plate" id="end-part-art" aria-hidden="true" width="100" height="100"></canvas>
+        <div><small>PEÇA RECUPERADA</small><strong id="end-part-name"></strong>
+        <span id="end-part-desc"></span><span id="end-part-fit"></span></div>
+      </aside>
       <p id="end-credits" class="fleet-credits"></p>
+      <p id="end-alloy" class="alloy-earned" hidden></p>
       <p id="end-new-record" class="record-badge hidden">NOU RÈCORD!</p>
       <div class="stats-strip end-stats">
         <div><strong id="end-score">0</strong><span>Punts</span></div>
@@ -210,6 +304,7 @@
       </div>
       <div class="stack-actions">
         <button type="button" id="btn-next-level" class="btn-primary hidden">Següent nivell</button>
+        <button type="button" id="end-workshop" class="btn-secondary" hidden>Veure la peça al taller</button>
         <button type="button" id="btn-endless" class="btn-primary hidden">Seguir en mode infinit</button>
         <button type="button" id="btn-retry" class="btn-primary">Tornar a jugar</button>
         <button type="button" id="btn-home-end" class="btn-ghost">Menú principal</button>
@@ -218,7 +313,7 @@
   </div>
 
   <script src="audio.js"></script>
-  <script src="fleet-art.js?v=5"></script>
-  <script src="game.js?v=14"></script>
+  <script src="fleet-art.js?v=8"></script>
+  <script src="game.js?v=19"></script>
 </body>
 </html>

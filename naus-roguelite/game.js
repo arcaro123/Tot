@@ -83,7 +83,7 @@
   // The daily challenge keeps the established rules for comparable records.
   const DAILY_BALANCE = {...DIFFICULTIES.normal, hp:1, damage:1, spawn:1, fire:1, repair:15};
   let selectedDifficulty = "normal", runDifficulty = "normal", creditedBounty = 0;
-  let inspectedShipId = "falco";
+  let inspectedShipId = "llamp";
   const difficulty = () => runDay === null ? DIFFICULTIES[runDifficulty] : DAILY_BALANCE;
   const gunInterval = () => difficulty().fire * (runDay === null ? .74 : 1);
   const bossInterval = () => difficulty().fire * (runDay === null ? .84 : 1);
@@ -96,7 +96,7 @@
       if (runDay === null) e.fireCue = 0;
       return false;
     }
-    const interval = gunInterval();
+    const interval = gunInterval() * (currentRule()?.gun ?? 1);
     e.fireCd -= dt / interval;
     const remaining = e.fireCd * interval;
     e.fireCue = 1 - Math.min(1, Math.max(0, remaining) / .32);
@@ -166,17 +166,105 @@
   const LEVELS_PER_REGION = 5;
   const FINAL_LEVEL = REGIONS.length * LEVELS_PER_REGION;
   const regionIndex = n => Math.floor((n - 1) / LEVELS_PER_REGION);
+  const regionFor = n => REGIONS[regionIndex(n) % REGIONS.length];
+  const laps = n => Math.floor((n - 1) / FINAL_LEVEL);
+  const postRule = n => laps(n) ? (regionIndex(n) + laps(n) - 1) % 3 : -1;
+  const FRONTIER_RULES = [
+    {title:"Pressió de foc", hint:"Les naus enemigues disparen més sovint.", gun:.88, spawn:1, hp:1},
+    {title:"Bloqueig blindat", hint:"Les naus enemigues aguanten més impactes.", gun:1, spawn:1, hp:1.13},
+    {title:"Reforços ràpids", hint:"Els esquadrons arriben més seguits.", gun:1, spawn:.89, hp:1}
+  ];
+  // Earn parts once, by clearing their marked mission. Fit one per slot.
+  const PARTS_KEY = "nova_arcade_parts_v1";
+  const SLOTS = {weapon:"Canó", hull:"Blindatge", utility:"Mòdul"};
+  const PARTS = [
+    {id:"twin",slot:"weapon",at:1,name:"Canó Bessó",desc:"+1 de dany i dos trets laterals cada 3 ràfegues.",apply:p=>{p.damage+=1;}},
+    {id:"lattice",slot:"hull",at:3,name:"Plaques de titani",desc:"+12 de casc.",apply:p=>{p.hp+=12;p.maxHp+=12;}},
+    {id:"booster",slot:"utility",at:5,name:"Propulsor vectorial",desc:"Impuls amb un 20% menys de recàrrega.",apply:p=>{p.dashMaxCd*=.80;}},
+    {id:"plasma",slot:"weapon",at:8,name:"Canó de plasma",desc:"+4 de dany. Els impactes esquitxen els enemics propers.",apply:p=>{p.damage+=4;p.fireRate*=.91;p.projRadius+=.9;}},
+    {id:"ceramic",slot:"hull",at:11,name:"Casc ceràmic",desc:"+24 de casc.",apply:p=>{p.hp+=24;p.maxHp+=24;}},
+    {id:"rocket",slot:"utility",at:14,name:"Llançador Cometa",desc:"Dispara un coet guiat cada 5 segons de combat.",apply:()=>{}},
+    {id:"ion",slot:"weapon",at:17,name:"Canó iònic",desc:"+3 de dany, +12% de cadència i travessa un enemic més.",apply:p=>{p.damage+=3;p.fireRate*=1.12;p.pierce+=1;}},
+    {id:"aegis",slot:"hull",at:21,name:"Plaques Ègida",desc:"+30 de casc i +14 d’escut regeneratiu.",apply:p=>{p.hp+=30;p.maxHp+=30;p.shield+=14;p.shieldMax+=14;}},
+    {id:"salvo",slot:"weapon",at:25,name:"Bateria Supernova",desc:"+6 de dany. Cada 5 ràfegues obre un ventall de quatre trets.",apply:p=>{p.damage+=6;p.fireRate*=.95;}},
+    {id:"resonator",slot:"utility",at:30,name:"Ressonador",desc:"EMP inicial. L’Impuls esborra els trets hostils propers.",apply:p=>{p.empLvl=Math.max(1,p.empLvl);p.resonantDrive=true;}}
+  ];
+  // Permanent improvements are earned on the route, not in the temporary upgrade pool.
+  const REFITS_KEY = "nova_arcade_refits_v1";
+  const ROMAN = ["","I","II","III"];
+  const RANK_COST = [0,0,2,4];
+  const RANK_GATE = [0,0,2,5];
+  const REFITS = {
+    twin: [["Dany / tret: +1",p=>{p.damage+=1;}],["Trets laterals: cada 3 → 2 ràfegues",p=>{p.twinEvery=2;}]],
+    lattice: [["Casc: +5",p=>addHull(p,5)],["Casc: +8",p=>addHull(p,8)]],
+    booster: [["Recàrrega d’Impuls: −0,13 s",p=>{p.dashMaxCd=Math.max(.85,p.dashMaxCd-.13);}],["Recàrrega d’Impuls: −0,17 s",p=>{p.dashMaxCd=Math.max(.85,p.dashMaxCd-.17);}]],
+    plasma: [["Dany / tret: +1",p=>{p.damage+=1;}],["Radi d’esquitx: 51 → 66 px",p=>{p.plasmaSplash=66;}]],
+    ceramic: [["Casc: +6",p=>addHull(p,6)],["Casc: +8",p=>addHull(p,8)]],
+    rocket: [["Interval entre coets: 5 → 4,4 s",p=>{p.rocketPeriod=4.4;}],["Interval entre coets: 4,4 → 3,8 s",p=>{p.rocketPeriod=3.8;}]],
+    ion: [["Dany / tret: +1",p=>{p.damage+=1;}],["Travessa un enemic més",p=>{p.pierce+=1;}]],
+    aegis: [["Escut regeneratiu: +6",p=>{p.shieldMax+=6;p.shield+=6;}],["Casc: +8",p=>addHull(p,8)]],
+    salvo: [["Dany / tret: +1",p=>{p.damage+=1;}],["Ventall extra: cada 5 → 4 ràfegues",p=>{p.salvoEvery=4;}]],
+    resonator: [["Radi de l’Impuls: 68 → 84 px",p=>{p.resonantRadius=84;}],["Recàrrega de l’EMP: −1,5 s",p=>{p.empMaxCd-=1.5;}]]
+  };
+  function addHull(p,n) {p.hp+=n;p.maxHp+=n;}
+  const alloyEarned = cleared => cleared + Math.floor(cleared/5);
+  const refitRanks = Object.create(null);
+  const partRank = id => refitRanks[id] || 1;
+  const alloyAvailable = () => alloyEarned(campaignCleared) - PARTS.reduce((spent,p)=>spent + (partRank(p.id)>1?2:0) + (partRank(p.id)>2?4:0),0);
+  function recoverRefits(cleared) {
+    let candidate={};
+    try {candidate=JSON.parse(localStorage.getItem(REFITS_KEY)||"{}");} catch {}
+    let left=alloyEarned(cleared);
+    for (const p of PARTS) {
+      const highest=Number.isInteger(candidate?.[p.id]) ? Math.min(3,candidate[p.id]) : 1;
+      for(let r=2;r<=highest;r++){
+        if (cleared < p.at+RANK_GATE[r] || left < RANK_COST[r]) break;
+        refitRanks[p.id]=r;left-=RANK_COST[r];
+      }
+    }
+  }
+  function applyPartRank(p,part) {
+    part.apply(p);
+    for(let i=0;i<partRank(part.id)-1;i++) REFITS[part.id][i][1](p);
+  }
+  let fittings = {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(PARTS_KEY) || "{}");
+    for (const slot of Object.keys(SLOTS)) {
+      if (saved?.[slot] === "stock" || PARTS.some(p=>p.slot===slot && p.id===saved?.[slot])) fittings[slot] = saved[slot];
+    }
+  } catch {}
+  function choosePart(slot, cleared) {
+    const available = PARTS.filter(p=>p.slot===slot && p.at<=cleared);
+    return fittings[slot] === "stock" ? null : available.find(p=>p.id===fittings[slot]) || available.at(-1) || null;
+  }
+  function fitParts(p, cleared) {
+    p.parts = {};
+    for (const slot of Object.keys(SLOTS)) {
+      const part = choosePart(slot,cleared);
+      if (part) {p.parts[slot]=part.id;applyPartRank(p,part);}
+    }
+    p.partShots=0;
+    p.partRocket=4;
+    return p;
+  }
   let campaignCleared = 0;
   try {
     const saved = JSON.parse(localStorage.getItem(CAMPAIGN_KEY) || "{}");
-    campaignCleared = Math.min(FINAL_LEVEL, earnedNumber(saved?.cleared));
+    campaignCleared = Math.min(Number.MAX_SAFE_INTEGER - 10, earnedNumber(saved?.cleared));
   } catch {}
-  const frontier = () => Math.min(FINAL_LEVEL, campaignCleared + 1);
+  recoverRefits(campaignCleared);
+  const frontier = () => campaignCleared + 1;
   let selectedLevel = frontier(), campaignPage = regionIndex(selectedLevel), runLevel = 1;
   let campaignSaveFailed = false;
-  const currentRegion = () => REGIONS[regionIndex(runLevel)];
+  const currentRegion = () => regionFor(runLevel);
+  const sectorName = level => level <= FINAL_LEVEL ? regionFor(level).name : `Frontera ${laps(level)} · ${regionFor(level).name}`;
   const isBossLevel = level => level % LEVELS_PER_REGION === 0;
-  const routeBeat = level => ROUTE_STORY[regionIndex(level)][(level - 1) % LEVELS_PER_REGION];
+  const routeBeat = level => level <= FINAL_LEVEL
+    ? ROUTE_STORY[regionIndex(level)][(level - 1) % LEVELS_PER_REGION]
+    : `Ressò: nova patrulla més enllà del Nucli. ${FRONTIER_RULES[postRule(level)].hint}`;
+  const routeThreat = (base, step) => Math.min(base, runLevel - 1) + Math.min(48, Math.max(0, runLevel - 31)) * step;
+  const currentRule = () => isArcade() && runLevel > FINAL_LEVEL ? FRONTIER_RULES[postRule(runLevel)] : null;
   const arcadeWave = () => {
     const index = Math.min(ARCADE_WAVES.length - 1, wave - 1);
     const base = ARCADE_WAVES[index];
@@ -184,7 +272,7 @@
       : {...base, shape: ARCADE_WAVES[currentRegion().order[index]].shape};
   };
   function completeArcadeLevel() {
-    if (runLevel !== campaignCleared + 1 || runLevel > FINAL_LEVEL) return;
+    if (runLevel !== campaignCleared + 1) return;
     campaignCleared = runLevel;
     selectedLevel = frontier();
     campaignPage = regionIndex(selectedLevel);
@@ -462,11 +550,13 @@
   });
   function refreshCampaignRoute() {
     $("campaign-route").hidden = selectedGameplay !== "arcade";
-    $("campaign-name").textContent = REGIONS[campaignPage].name;
-    $("campaign-page").textContent = `Sector ${campaignPage + 1} de ${REGIONS.length}`;
-    $("campaign-progress").textContent = `${campaignCleared} / ${FINAL_LEVEL} superats`;
+    const first = campaignPage * LEVELS_PER_REGION + 1;
+    $("campaign-name").textContent = sectorName(first);
+    $("campaign-page").textContent = first <= FINAL_LEVEL ? `Sector ${campaignPage + 1} de ${REGIONS.length}`
+      : `Sector ${campaignPage + 1} · ${FRONTIER_RULES[postRule(first)].title}`;
+    $("campaign-progress").textContent = campaignCleared < FINAL_LEVEL ? `${campaignCleared} / ${FINAL_LEVEL} superats` : `${campaignCleared} nivells superats`;
     $("campaign-prev").disabled = campaignPage === 0;
-    $("campaign-next").disabled = campaignPage === REGIONS.length - 1;
+    $("campaign-next").disabled = campaignPage === Math.max(REGIONS.length - 1, regionIndex(frontier()));
     campaignStops.forEach((b,i) => {
       const n = campaignPage * LEVELS_PER_REGION + i + 1;
       const done = n <= campaignCleared;
@@ -486,13 +576,16 @@
     $("campaign-level-note").textContent = note;
     $("campaign-briefing").textContent = inPage ? routeBeat(selectedLevel)
       : "Els bosses marquen el final de cada sector.";
+    const reward = PARTS.find(p=>p.at===selectedLevel && !((p.at)<=campaignCleared));
+    $("campaign-part").hidden = !reward || !inPage;
+    $("campaign-part").textContent = reward ? `PEÇA EN JOC · ${reward.name}` : "";
     $("campaign-save-note").hidden = !campaignSaveFailed;
     $("campaign-save-note").textContent = "Progrés disponible ara, però el navegador no l’ha pogut desar.";
   }
   for (const [id,delta] of [["campaign-prev",-1],["campaign-next",1]]) {
     $(id).addEventListener("click", () => {
       if (mode !== "menu") return;
-      campaignPage = Math.max(0, Math.min(REGIONS.length - 1, campaignPage + delta));
+      campaignPage = Math.max(0, Math.min(Math.max(REGIONS.length - 1, regionIndex(frontier())), campaignPage + delta));
       refreshCampaignRoute();
     });
   }
@@ -611,21 +704,111 @@
   let selectedShipId = "falco";
 
   // --- CATÀLEG DE MILLORES ROGUELITE ---
-  const ICON_SVG = {
-    multi: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#ffc83a" stroke-width="2.2" stroke-linecap="round"><path d="M12 20V5M6 19l-2-9M18 19l2-9"/></svg>',
-    pierce: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h18M15 6l6 6-6 6"/></svg>',
-    drone: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#67e8f9" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="4 3"/></svg>',
-    missile: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fb923c" stroke-width="2.2" stroke-linecap="round"><path d="M12 3l4 8-4 10-4-10z"/></svg>',
-    arc: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#c084fc" stroke-width="2.2" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 10-12h-7z"/></svg>',
-    firerate: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fde047" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>',
-    damage: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#ff5c5c" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2l2.6 6.2L21 9l-5 4.3L17.5 20 12 16.5 6.5 20 8 13.3 3 9l6.4-.8z"/></svg>',
-    hull: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#34d399" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-    shield: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>',
-    engine: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>',
-    magnet: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"><path d="M6 4v7a6 6 0 0 0 12 0V4M6 8h3M15 8h3"/></svg>',
-    emp: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#ffc83a" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" opacity=".75"/><circle cx="12" cy="12" r="10" opacity=".4"/></svg>',
-    speedShot: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#93c5fd" stroke-width="2.2" stroke-linecap="round"><path d="M4 16l8-8M10 18l8-8M14 6h4v4"/></svg>'
-  };
+  // Light comes from the same upper-left angle across the module illustrations.
+  const ICON_SVG = (() => {
+    const ink = '#09111e';
+    const shape = (d,fill='@metal',stroke=ink,width=1.35) => `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`;
+    const line = (d,stroke='#dceaff',width=1.25,opacity=.8) => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}"/>`;
+    const ring = (cx,cy,r,fill='@face',stroke=ink,width=1.35) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
+    const pin = (x,y) => ring(x,y,1.3,'#d7e8f4','#1d3144',.65);
+    const art = {
+      multi: ['#ffce74',
+        shape('M15 35 24 31h16l9 4v13l-8 7H23l-8-7Z','@dark')+
+        shape('M21 37 10 13l4-5 5 4 11 22-4 8Z')+
+        shape('m34 34 11-22 5-4 4 5-11 24-5 5Z')+
+        shape('m26 35 2-23 4-6 4 6 2 23-6 10Z','@face')+
+        line('m15 15 7 15m10-15v18m18-18-8 17','@lit',2.8,1)+
+        shape('M22 43h20l-4 9H26Z','@metal')+pin(19,45)+pin(45,45)],
+      pierce: ['#56dfff',
+        shape('m6 42 13-7 6 11-13 8-7-3Z','@dark')+
+        shape('m15 44 14-16 7 11-13 13Z')+
+        shape('M30 20 48 9l8 1 1 8-10 18-11 7-14-14Z','@face')+
+        shape('m30 30 18-16 5-1-2 5-16 18Z','@lit','#c6f4ff',1)+
+        line('m6 29 13-8m19 30 8-5m-4 9 10-7','@lit',1.8,.72)+
+        line('M46 7 50 4m8 21 3-5','#d8faff',1.2,.9)],
+      drone: ['#63e1dd',
+        line('M45 10C18 3 2 26 10 42m9 9c16 10 43-7 39-23','@lit',2.1,.48)+
+        shape('M7 25 18 17l11 9-5 13-14-4ZM57 25 46 17l-11 9 5 13 14-4Z','@metal')+
+        shape('M23 18 32 11l9 7 5 20-8 10H26l-8-10Z','@face')+
+        shape('m23 32 9-7 9 7-4 9H27Z','@lit')+
+        line('M12 27h7m26 0h7M29 19h6','#e8fbff',1.8)+pin(13,33)+pin(51,33)+ring(46,51,2,'@lit','none')],
+      missile: ['#ff965b',
+        shape('m18 40-5 13 11-3 3-11m10 0 3 11 11 3-5-13','@dark')+
+        shape('m25 46 1-21 6-16 6 16 1 21-7 5Z')+
+        shape('M26 27 32 10l6 17-6-4Z','@face')+
+        line('M29 29v15m6-14v10','#eaf2ff',1.2,.76)+
+        shape('m27 48 5 12 5-12-5-2Z','@lit','none')+
+        line('M17 29c1-8 4-13 8-18M47 29c-1-8-4-13-8-18','@lit',1.6,.68)+line('M30 52v4','#fff4d5',1.6,1)],
+      arc: ['#ce9eff',
+        shape('M8 36 20 27l9 6-2 13-13 6-7-6Z')+
+        shape('m37 18 13-7 7 7-1 10-15 7-7-8Z','@face')+
+        pin(14,42)+pin(49,20)+
+        line('m22 35 12-10-3-7 13-8m-8 23 10 6 9-4','@lit',2.05,.72)+
+        shape('m36 11-13 17 9 1-5 21 15-24-9-1 7-14Z','@lit','#f4e3ff',1)+
+        line('m12 18 4 5m36 17 4 5m-19 6-3 6','#f3e7ff',1.05,.7)],
+      firerate: ['#ffc871',
+        shape('M9 29 20 16h26l9 10v17l-9 10H19l-10-9Z','@dark')+
+        ring(34,34,18,'@metal')+ring(34,34,13.2,'@dark')+
+        line('M22 34a12 12 0 0 1 23-5','@lit',2.7,.92)+
+        line('m34 34 8-7m-17 13 2-2m7-16v3m10 16-2-2','#eaf2ff',1.3,.96)+
+        ring(34,34,2.1,'@lit','#ffe6b4',.65)+
+        shape('M28 10h12v6H28Z','@metal')+line('M7 22h7m-9 27h9M4 35h9','@lit',1.9,.63)],
+      damage: ['#ff7585',
+        shape('M8 38 14 29l11 2L38 19l10 10-8 14-14 3-8 8-9-3Z','@metal')+
+        shape('m30 28 5-16 6 5 11-8v13l7 7-11 4-1 12-9-9-10 3Z','@face')+
+        shape('m35 28 8-12-1 9 9 2-9 4-2 8-3-7-7 1Z','@lit','#fff0e9',.85)+pin(14,44)+pin(22,38)+
+        line('M8 23h7m40-10 4-3m-7 32 7 4M30 50l-5 7','@lit',1.7,.72)],
+      hull: ['#72e7ae',
+        shape('m10 23 8-9 15-3 15 3 7 9-4 19-9 9-9 4-10-4-9-9Z','@metal')+
+        shape('m16 24 5-6 12-2 12 2 5 6-4 16-7 8-6 3-7-3-7-8Z','@dark')+
+        shape('M28 23h10v7h7v10h-7v7H28v-7h-7V30h7Z','@face')+
+        line('M30 25h5v7h7m-17 5h5v7','@lit',2,.95)+pin(18,24)+pin(48,24)+pin(24,46)+pin(42,46)],
+      shield: ['#65c7ff',
+        shape('M32 6 50 15v20L43 47 32 55 21 47l-7-12V15Z','@dark')+
+        shape('m32 10 14 7v17l-6 11-8 6-8-6-6-11V17Z','@face')+
+        line('m32 14 10 5v15l-5 8-5 4-5-4-5-8V19Z','@lit',1.9,1)+
+        line('M32 14v32m-10-9 20-10m-20 1 20-8','#c5f3ff',1.1,.48)+
+        line('M9 20v17l5 8m41-25v17l-5 8','@lit',1.6,.7)+pin(16,16)+pin(48,16)],
+      engine: ['#74b9ff',
+        shape('m11 32 9-12 25-2 9 8v15l-9 8-25-2Z','@metal')+
+        shape('m19 22-8 10 8 13 8-6V27Z','@dark')+
+        shape('M27 29h21v10H27Z','@face')+
+        shape('M28 32h20v4H28Z','@lit','none')+
+        line('M37 24h9m-9 20h9m-30-10h8','#ebfaff',1.15,.84)+
+        shape('m13 29-8 5 8 5 5-5Z','@lit','none')+pin(48,23)+pin(48,45)],
+      magnet: ['#ffc76e',
+        shape('M9 21 17 12h10v12h-7v13c0 11 24 11 24 0V24h-7V12h10l8 9v18c0 25-46 25-46 0Z','@dark')+
+        shape('M14 23 18 17h5v10h-6v10c0 15 30 15 30 0V27h-6V17h5l4 6v15c0 20-36 20-36 0Z','@metal')+
+        shape('M12 13h12v9H12ZM40 13h12v9H40Z','@face')+
+        line('M22 22q10-12 20 0m-16 8q6-7 12 0','@lit',1.65,.85)+
+        shape('m32 33 4 4-4 4-4-4Z','@lit','#ffedb9',.8)+pin(16,18)+pin(48,18)],
+      emp: ['#d3a6ff',
+        ring(32,32,24,'none','@lit',1.45)+ring(32,32,19,'none','#a0b0d5',1)+
+        shape('m32 9 9 8 11 4v22l-11 4-9 8-9-8-11-4V21l11-4Z','@dark')+
+        shape('m32 19 11 6v14l-11 6-11-6V25Z','@metal')+
+        ring(32,32,8.5,'@face')+ring(32,32,3.8,'@lit','#f6e8ff',1.15)+
+        line('M32 13v6m0 26v6M13 32h6m26 0h6','@lit',2.5,1)],
+      speedShot: ['#9ec9ff',
+        shape('m17 43 23-26 13-7 2 7-7 14-25 20Z')+
+        shape('m23 44 18-22 11-10-4 12-20 23Z','@face')+
+        line('m29 40 14-17 7-7','@lit',2.3,.98)+
+        line('m7 39 15-15M14 52l9-10m-9-18 7-7m21 26 10-11m-2 14 9-9','@lit',1.55,.68)+pin(22,45)]
+    };
+    let serial=0;
+    const icons={};
+    for (const [key,[color,body]] of Object.entries(art)) {
+      Object.defineProperty(icons,key,{enumerable:true,get:()=>{
+        const id='novaUpgrade'+(++serial);
+        return `<svg class="upgrade-illustration" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true" focusable="false"><defs>
+          <linearGradient id="${id}-metal" x1="0" x2="1" y2="1"><stop stop-color="#f8faff"/><stop offset=".31" stop-color="#9caec0"/><stop offset=".5" stop-color="#465b72"/><stop offset=".74" stop-color="#202d43"/><stop offset="1" stop-color="#586f83"/></linearGradient>
+          <linearGradient id="${id}-dark" x2="0" y2="1"><stop stop-color="#53647b"/><stop offset=".28" stop-color="#25354b"/><stop offset="1" stop-color="#10192a"/></linearGradient>
+          <linearGradient id="${id}-face" x1="0" x2="1" y2="1"><stop stop-color="${color}"/><stop offset=".46" stop-color="${color}" stop-opacity=".73"/><stop offset="1" stop-color="#1a243a"/></linearGradient>
+          <radialGradient id="${id}-halo"><stop stop-color="${color}" stop-opacity=".26"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>
+        </defs><ellipse cx="32" cy="33" rx="31" ry="29" fill="url(#${id}-halo)"/>${body.replace(/@(metal|dark|face|lit)/g,(_,name)=>name==='lit'?color:`url(#${id}-${name})`)}</svg>`;
+      }});
+    }
+    return Object.freeze(icons);
+  })();
 
   const UPGRADES = [
     { id: "multi", name: "Canó múltiple", desc: "+1 projectil per ràfega en ventall.", rarity: "epica", max: 4, icon: "multi",
@@ -716,7 +899,6 @@
         A.unlock();
         A.click();
         inspectedShipId = id;
-        if (fleet.owned.includes(id)) selectedShipId = id;
         $("fleet-note").textContent = fleet.owned.includes(id) ? "" : "Guanya crèdits completant onades i derrotant enemics.";
         refreshHangar();
       });
@@ -736,9 +918,15 @@
     buy.disabled = !owned && fleet.credits < price;
     buy.textContent = owned ? "" : `Comprar ${SHIPS[id].name} · ${price} crèdits`;
     const play = $("btn-play");
-    play.disabled = !owned;
-    play.textContent = owned ? selectedMission === "arcade"
-      ? `Jugar nivell ${selectedLevel} · ${SHIPS[id].name}` : "Jugar amb " + SHIPS[id].name : "Nau bloquejada";
+    play.textContent = selectedMission === "arcade"
+      ? `Jugar nivell ${selectedLevel} · ${SHIPS[selectedShipId].name}` : "Jugar amb " + SHIPS[selectedShipId].name;
+    const picker = $("workshop-ship");
+    if (picker.options.length !== fleet.owned.length) {
+      picker.replaceChildren(...fleet.owned.map(ownedId=>new Option(SHIPS[ownedId].name,ownedId)));
+    }
+    picker.value=selectedShipId;
+    $("workshop-specialty").textContent=SPECIALTIES[selectedShipId].role+" · "+SPECIALTIES[selectedShipId].desc;
+    refreshWorkshop();
     for (const card of $("fleet-grid").querySelectorAll(".ship-card")) {
       const own = fleet.owned.includes(card.dataset.ship);
       card.classList.toggle("active", card.dataset.ship === id);
@@ -747,6 +935,97 @@
       card.querySelector(".ship-state").textContent = own ? (card.dataset.ship === selectedShipId ? "Equipada" : "Disponible") : shipPrices[card.dataset.ship] + " cr.";
     }
   }
+  function refreshWorkshop() {
+    const frame = SHIPS[selectedShipId];
+    const p = fitParts({damage:frame.damage, hp:frame.maxHp, maxHp:frame.maxHp, fireRate:frame.fireRate,
+      shield:frame.shieldMax, shieldMax:frame.shieldMax, dashMaxCd:frame.dashCd||2, empLvl:Number(!!frame.empUnlocked),
+      pierce:0, projRadius:4.5, empMaxCd:11}, campaignCleared);
+    const cm = $("workshop-model"), c = cm.getContext("2d");
+    c.clearRect(0,0,cm.width,cm.height);
+    c.save(); c.translate(cm.width/2,cm.height/2+5); c.scale(2.1,2.1);
+    NovaArt.drawShip(c,selectedShipId,0,{steady:true,thrust:.17,parts:p.parts});
+    c.restore();
+    for (const [id,value] of [["casc",p.maxHp],["dany",p.damage],["ritme",p.fireRate],["escut",p.shieldMax]]) {
+      $("workshop-"+id).textContent=Number(value||0).toLocaleString("ca-ES",{maximumFractionDigits:2});
+    }
+    const parts = $("workshop-parts");
+    $("workshop-alloy").textContent=alloyAvailable().toLocaleString("ca-ES")+" d’aliatge";
+    for (const [slot,label] of Object.entries(SLOTS)) {
+      const chosen = choosePart(slot,campaignCleared);
+      const select = parts.querySelector(`select[data-slot="${slot}"]`);
+      const opts = [["auto","Última peça guanyada"],["stock",label+" de sèrie"],
+        ...PARTS.filter(p=>p.slot===slot && p.at<=campaignCleared).map(p=>[p.id,p.name])];
+      select.replaceChildren(...opts.map(([value,name])=>new Option(name,value)));
+      select.value = fittings[slot] && opts.some(o=>o[0]===fittings[slot]) ? fittings[slot] : "auto";
+      paintPart(parts.querySelector(`[data-part-art="${slot}"]`), slot, chosen?.id);
+      parts.querySelector(`[data-installed="${slot}"]`).textContent = chosen?.name || "De sèrie";
+      parts.querySelector(`[data-desc="${slot}"]`).textContent = chosen?.desc || "Sense millora muntada.";
+      const box = parts.querySelector(`[data-refit-box="${slot}"]`);
+      box.hidden = !chosen;
+      if (chosen) {
+        const rank=partRank(chosen.id), next=rank+1;
+        const btn=box.querySelector("button");
+        box.querySelector("[data-refit-rank]").textContent=`RANG ${ROMAN[rank]} / III`;
+        box.querySelector("[data-refit-bars]").replaceChildren(...[1,2,3].map(n=>{
+          const mark=document.createElement("i"); if(n<=rank) mark.className="active"; return mark;
+        }));
+        box.querySelector("[data-refit-active]").textContent=REFITS[chosen.id].slice(0,rank-1).map(r=>r[0]).join(" · ");
+        box.querySelector("[data-refit-active]").hidden=rank===1;
+        box.querySelector("[data-refit-delta]").textContent=rank===3?"Millora màxima":REFITS[chosen.id][next-2][0];
+        box.querySelector("[data-refit-cost]").textContent=rank===3 ? ""
+          : campaignCleared < chosen.at+RANK_GATE[next] ? `Supera el nivell ${chosen.at+RANK_GATE[next]}`
+          : alloyAvailable() < RANK_COST[next] ? `Et falta ${RANK_COST[next]-alloyAvailable()} d’aliatge` : "";
+        btn.hidden=rank===3;
+        btn.disabled=rank===3 || campaignCleared < chosen.at+RANK_GATE[next] || alloyAvailable() < RANK_COST[next];
+        btn.textContent=rank===3?"":`Millora a ${ROMAN[next]} · ${RANK_COST[next]} d’aliatge`;
+        btn.setAttribute("aria-label",`Millora ${chosen.name} a ${ROMAN[next] || "III"} per ${RANK_COST[next] || 0} d’aliatge`);
+      }
+    }
+    const next = PARTS.find(p=>p.at>campaignCleared);
+    $("workshop-next").textContent = next ? `Nivell ${next.at} · ${next.name}` : "Totes les peces recuperades.";
+    $("workshop-next-case").classList.toggle("parts-complete",!next);
+    paintPart($("next-part-art"),next?.slot,next?.id);
+  }
+  function paintPart(canvas, slot, id) {
+    NovaArt.drawPart(canvas.getContext("2d"),slot,id,canvas.width,canvas.height);
+  }
+  function saveFittings() {
+    try { localStorage.setItem(PARTS_KEY,JSON.stringify(fittings)); return true; }
+    catch { $("workshop-status").textContent="Canvi aplicat, però el navegador no l’ha pogut desar."; return false; }
+  }
+  $("workshop-parts").addEventListener("change",e=>{
+    const slot = e.target.dataset.slot, id=e.target.value;
+    if (mode!=="menu" || !Object.hasOwn(SLOTS,slot)) return;
+    if (id==="auto") delete fittings[slot];
+    else if (id==="stock" || PARTS.some(p=>p.slot===slot && p.id===id && p.at<=campaignCleared)) fittings[slot]=id;
+    else return;
+    $("workshop-status").textContent="";
+    saveFittings(); refreshWorkshop();
+  });
+  $("workshop-parts").addEventListener("click", e=>{
+    const btn=e.target.closest("[data-refit]");
+    if (!btn || mode!=="menu" || btn.disabled) return;
+    const part=choosePart(btn.dataset.refit,campaignCleared);
+    if (!part) return;
+    const previous=partRank(part.id), next=previous+1;
+    if (next>3 || campaignCleared<part.at+RANK_GATE[next] || alloyAvailable()<RANK_COST[next]) return;
+    refitRanks[part.id]=next;
+    try {
+      localStorage.setItem(REFITS_KEY, JSON.stringify(refitRanks));
+    } catch {
+      if(previous===1) delete refitRanks[part.id];
+      else refitRanks[part.id]=previous;
+      $("workshop-status").textContent="No s’ha pogut desar la millora. No has perdut aliatge.";
+      return;
+    }
+    $("workshop-status").textContent=`${part.name} millorada a rang ${ROMAN[next]}.`;
+    A.click();
+    refreshWorkshop();
+    const box=btn.closest("[data-refit-box]");
+    box.classList.remove("refit-applied");
+    requestAnimationFrame(()=>box.classList.add("refit-applied"));
+    if(btn.hidden || btn.disabled) box.querySelector("[data-refit-rank]").focus({preventScroll:true});
+  });
   $("btn-buy-ship").addEventListener("click", () => {
     const id = inspectedShipId, price = shipPrices[id];
     if (mode !== "menu" || !price || fleet.owned.includes(id) || fleet.credits < price) return;
@@ -1036,7 +1315,7 @@
   }
 
   function startGame(shipId = selectedShipId, level = selectedLevel) {
-    if (!fleet.owned.includes(shipId) || (mode === "menu" && !fleet.owned.includes(inspectedShipId))) return;
+    if (!fleet.owned.includes(shipId)) return;
     if (selectedMission === "arcade" && (!Number.isInteger(level) || level < 1 || level > frontier())) return;
     runLevel = selectedMission === "arcade" ? level : 1;
     A.unlock();
@@ -1049,6 +1328,7 @@
     runRule = today?.rule ?? null;
     player = createPlayer(shipId);
     runRule?.apply(player);
+    if (isArcade()) fitParts(player, campaignCleared);
     if (runDay === null) player.xpNext = isArcade() ? 72 : mission === MISSIONS.quick ? 47 : 58;
     if (selectedMission !== "classic") player.invuln = 0.9;
     bullets = [];
@@ -1129,7 +1409,7 @@
     }
   }
 
-  function goHome() {
+  function goHome(destination = 1) {
     clearInput();
     mode = "menu";
     radio.hidden = true;
@@ -1141,6 +1421,7 @@
     refreshMenuStats();
     refreshMissionMenu();
     refreshHangar();
+    showMenuPage(Number.isInteger(destination) ? destination : 1, {reset:true, animate:false});
   }
 
   // --- HABILITATS ACTIVES ---
@@ -1168,6 +1449,14 @@
     player.dashCd = player.dashMaxCd;
     shake = Math.max(shake, 4);
     A.dash();
+    if (player.resonantDrive) {
+      const radius = player.resonantRadius ?? 68;
+      empRings.push({x:player.x, y:player.y, r:11, maxR:radius, alpha:.8});
+      for (let i=enemyBullets.length-1;i>=0;i--) {
+        const shot = enemyBullets[i];
+        if (Math.hypot(shot.x-player.x,shot.y-player.y) < radius) enemyBullets.splice(i,1);
+      }
+    }
     burst(player.x, player.y, "#38bdf8", 12, 160);
   }
 
@@ -1212,8 +1501,8 @@
 
   function scaleHp(base) {
     const w = endless ? wave + 2 : isArcade() && wave > 5 ? 5 + (wave - 5) * .55 : wave;
-    const levelScale = isArcade() ? 1 + (narrowArcade() ? .0105 : .0065) * (runLevel - 1) : 1;
-    return Math.round(base * (1 + (w - 1) * 0.28) * (runRule?.enemyHp ?? 1) * difficulty().hp * levelScale);
+    const levelScale = isArcade() ? 1 + (narrowArcade() ? .0105 : .0065) * routeThreat(29,.72) : 1;
+    return Math.round(base * (1 + (w - 1) * 0.28) * (runRule?.enemyHp ?? 1) * difficulty().hp * levelScale * (currentRule()?.hp ?? 1));
   }
 
   function spawnEnemy(type) {
@@ -1420,14 +1709,52 @@
     e.y += dt * Math.min(195, e.speed * .68 + H * .075);
   }
 
+  const BOSS_SIGNATURES = [
+    {name:"Llança de Vesta", color:"#fb923c", lanes:(b, x) => [x - .09,x,x + .09], speed:231},
+    {name:"Morters de Cendra", color:"#fcd34d", lanes:b => (++b.salvo % 2 ? [.11,.32,.54,.76,.95] : [.05,.24,.46,.68,.89]), speed:183},
+    {name:"Creu de l’Espectre", color:"#d8b4fe", lanes:(b,x) => [x - .21,x - .06,x + .06,x + .21], speed:239, wings:.58},
+    {name:"Corredors de Gel", color:"#93e5f7", lanes:b => (++b.salvo % 2 ? [.07,.24,.50,.66,.82,.96] : [.04,.18,.34,.50,.76,.93]), speed:198},
+    {name:"Bateria Carmesina", color:"#fda4af", lanes:(b,x) => [x - .32,x - .15,x,x + .15,x + .32], speed:250, wings:.88},
+    {name:"Horitzó del Buit", color:"#c4b5fd", lanes:b => (++b.salvo % 2 ? [.07,.22,.38,.55,.72,.90] : [.10,.28,.45,.62,.78,.93]), speed:231, wings:.70}
+  ];
+  function prepareBossSignature(b) {
+    const sig = BOSS_SIGNATURES[b.bossStyle];
+    const x = Math.max(.17, Math.min(.83, player.x / W));
+    let lanes = sig.lanes(b,x).map(t => Math.max(.05,Math.min(.95,t))).sort((a,z)=>a-z);
+    lanes = lanes.filter((t,i) => !i || t - lanes[i-1] > .035);
+    if (runDifficulty === "easy" && lanes.length > 4) lanes.splice(Math.floor(lanes.length / 2), 1);
+    b.signature = {lanes,sig};
+  }
+  function fireBossSignature(b) {
+    const {lanes,sig} = b.signature;
+    const minVy = .69;
+    lanes.forEach((lane,i) => {
+      // The crossing shot leaves the opposite emitter. Both end where the chevrons were lit.
+      const offset = sig.wings ? (i % 2 ? -1 : 1) * b.r * sig.wings : 0;
+      const x = b.x + offset, y = b.y + (sig.wings ? 12 : b.r * .6);
+      const dy = Math.max(48, arcadeY() - y);
+      const dx = lane * W - x;
+      const h = Math.hypot(dx,dy);
+      const travel = Math.min(dy / (sig.speed * minVy), h / sig.speed);
+      enemyBullets.push({x,y,vx:dx / travel,vy:dy / travel,r:6,dmg:17,color:sig.color,life:travel + .38});
+    });
+    b.signature = null;
+  }
+
+  function arcadeBossY() {
+    return Math.max(108, Math.min(H > W * 1.15 ? 220 : 160, arcadeY() * .32));
+  }
   function updateArcadeBoss(b, dt) {
-    const holdY = Math.max(60, Math.min(160, arcadeY() * .28));
+    const holdY = Number.isInteger(b.bossStyle) ? arcadeBossY() : Math.max(60, Math.min(160, arcadeY() * .28));
     if (b.y < holdY - 5) { b.y += Math.min(115 * dt, holdY - b.y); return; }
     b.y += (holdY - b.y) * Math.min(1, dt * 2);
-    const targetX = W / 2 + Math.sin(runTime * (narrowArcade() ? .90 : .95)) * Math.min(W * .29, narrowArcade() ? 170 : 250);
+    const agility = b.bossStyle === 2 ? 1.33 : b.bossStyle === 1 || b.bossStyle === 3 ? .73 : 1;
+    const targetX = W / 2 + Math.sin(runTime * (narrowArcade() ? .90 : .95) * agility) * Math.min(W * .29, narrowArcade() ? 170 : 250);
     b.x += (targetX - b.x) * Math.min(1, dt * 3);
     b.timer -= dt;
-    const preparesGap = narrowArcade() && runDifficulty !== "easy" && (b.phase + 1) % 3 === 1;
+    const named = Number.isInteger(b.bossStyle);
+    if (named && (b.phase + 1) % 3 === 1 && b.timer <= .86 && !b.signature) prepareBossSignature(b);
+    const preparesGap = !named && narrowArcade() && runDifficulty !== "easy" && (b.phase + 1) % 3 === 1;
     if (preparesGap && b.timer < .59 && !b.safeGap) {
       b.gapSide = !b.gapSide;
       b.safeGap = b.gapSide ? .29 : .71;
@@ -1438,6 +1765,7 @@
     b.phase = (b.phase + 1) % 3;
     const aim = Math.atan2(b.x - player.x, Math.max(60, player.y - b.y));
     if (b.phase === 0) arcadeVolley(b, [aim - .19, aim + .19], 245, 16, "#ff5c5c");
+    else if (b.phase === 1 && b.signature) fireBossSignature(b);
     else if (b.phase === 1 && b.safeGap) {
       const gap = W * b.safeGap;
       const dy = Math.max(48, arcadeY() - b.y - b.r * .6);
@@ -1477,19 +1805,29 @@
 
   function spawnBoss() {
     const mult = endless ? 1 + (wave - mission.waves) * 0.45 : 1;
-    const levelScale = isArcade() ? 1 + (narrowArcade() ? .015 : .010) * (runLevel - 1) : 1;
+    const levelScale = isArcade() ? 1 + (narrowArcade() ? .015 : .010) * routeThreat(29,.85) : 1;
     const hp = Math.round(mission.bossHp * mult * difficulty().hp * levelScale);
     boss = {
       type: "boss", isBoss: true, arrivedAt: runTime,
       x: W / 2, y: -90, vx: 0, vy: 0, r: 48,
       hp, maxHp: hp, speed: 78,
-      phase: 0, timer: isArcade() ? 1.6 * bossInterval() : 1.6, spiralAngle: 0,
+      phase: 0, salvo: 0, timer: isArcade() ? 1.6 * bossInterval() : 1.6, spiralAngle: 0,
       chargeState: "idle", chargeTarget: { x: W / 2, y: H / 2 }, chargeTimer: 0,
       score: 1500, xp: 180, dmg: 32, color: "#ef4444", flash: 0
     };
+    if (isArcade() && !endless) {
+      boss.bossStyle = regionIndex(runLevel) % CAMPAIGN_BOSSES.length;
+      if (runLevel <= 10 && runDifficulty !== "hard") {
+        const repaired = Math.min(16, player.maxHp - player.hp);
+        if (repaired > 0) {
+          player.hp += repaired;
+          floatText(player.x, player.y - 22, `+${Math.round(repaired)} casc`, "#86efac");
+        }
+      }
+    }
     enemies.push(boss);
     bossHud.classList.remove("hidden");
-    const name = isArcade() && !endless ? CAMPAIGN_BOSSES[regionIndex(runLevel)] : "Devorador d’Estrelles";
+    const name = isArcade() && !endless ? CAMPAIGN_BOSSES[boss.bossStyle] : "Devorador d’Estrelles";
     $("boss-name").textContent = name.toLocaleUpperCase("ca-ES");
     showBanner("⚠ BOSS · " + name.toLocaleUpperCase("ca-ES"), 2.8);
     if (isArcade() && !endless) showRadio(["RESSÒ · CONTACTE", `${name} ens barra el pas. ${runLevel === FINAL_LEVEL ? "Derrota el boss i torna a casa." : "Derrota el boss per obrir el següent sector."}`]);
@@ -1673,16 +2011,25 @@
       const curr = upgradeCounts[u.id] || 0;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `upgrade-card rarity-${u.rarity}`;
-      const rarityName = u.id === "specialty" ? "Especialitat de nau" : u.rarity === "epica" ? "Èpica" : u.rarity === "rara" ? "Rara" : "Comú";
+      const family = u.id==="specialty" ? "signature" : COMBAT_UPGRADES.has(u.id) ? "offense"
+        : ["shield","hull"].includes(u.id) ? "defense" : "support";
+      const familyLabel = {signature:"Especialitat de nau",offense:"Armament",defense:"Defensa",support:"Suport"}[family];
+      const rarityName = u.rarity==="epica" ? "Èpica" : u.rarity==="rara" ? "Rara" : "Comuna";
+      btn.className = `upgrade-card rarity-${u.rarity} upgrade-${family}`;
+      const ticks = Array.from({length:u.max},(_,j)=>`<i class="${j<curr?"filled":j===curr?"next":""}"></i>`).join("");
       btn.innerHTML = `
-        <div class="upgrade-icon">${ICON_SVG[u.icon] || ""}</div>
-        <div class="upgrade-meta">
+        <span class="upgrade-icon" aria-hidden="true">${ICON_SVG[u.icon] || ""}</span>
+        <span class="upgrade-key" aria-hidden="true">${i+1}</span>
+        <span class="upgrade-meta">
+          <span class="upgrade-family">${familyLabel}</span>
+          <strong>${u.name}</strong>
+          <span class="upgrade-desc">${u.desc}</span>
+        </span>
+        <span class="upgrade-tiers">
           <span class="upgrade-rarity">${rarityName}</span>
-          <strong>${i + 1}. ${u.name}</strong>
-          <p>${u.desc}</p>
-        </div>
-        <span class="upgrade-lvl">NV ${curr} → ${curr + 1} / ${u.max}</span>
+          <span class="upgrade-lvl">Rang ${curr} → ${curr+1} / ${u.max}</span>
+          <span class="upgrade-ticks" aria-hidden="true">${ticks}</span>
+        </span>
       `;
       btn.addEventListener("click", () => {
         if (mode !== "levelup" || btn.parentElement !== upgradeGrid) return;
@@ -1735,7 +2082,7 @@
       }
       // Petita cura de respir en canviar d'onada
       const routeRepair = isArcade() && !endless && !narrowArcade() && runDifficulty === "normal"
-        ? Math.floor((runLevel - 1) / 5) : 0;
+        ? Math.min(5, regionIndex(runLevel)) : 0;
       player.hp = Math.min(player.maxHp, player.hp + difficulty().repair + routeRepair);
     }
   }
@@ -1746,7 +2093,23 @@
     clearInput();
     mode = "ended";
     lastRunVictory = victory;
+    const firstClear = isArcade() && victory && !endless && runLevel === frontier();
+    const reward = firstClear ? PARTS.find(p=>p.at===runLevel) : null;
+    const alloyReward = firstClear ? (isBossLevel(runLevel)?2:1) : 0;
+    $("end-alloy").hidden = !alloyReward;
+    $("end-alloy").textContent = alloyReward ? `+${alloyReward} d’aliatge per al Taller` : "";
     if (isArcade() && victory && !endless) completeArcadeLevel();
+    const rewardBox = $("end-part");
+    rewardBox.hidden = !reward;
+    $("end-workshop").hidden = !alloyReward;
+    $("end-workshop").textContent=reward ? "Veure la peça al Taller" : "Obre el Taller";
+    if (reward) {
+      paintPart($("end-part-art"),reward.slot,reward.id);
+      $("end-part-name").textContent=reward.name;
+      $("end-part-desc").textContent=reward.desc;
+      $("end-part-fit").textContent=choosePart(reward.slot,campaignCleared)?.id===reward.id
+        ? "Muntada per a la pròxima missió." : "Disponible al taller per muntar-la quan vulguis.";
+    }
     const dailyBest = stats.daily?.day === runDay ? stats.daily.score : 0;
     const sectorRun = mission === MISSIONS.sectors;
     const story = $("end-story");
@@ -1757,7 +2120,7 @@
     if (isArcade() && !endless) story.textContent = !victory
       ? "Ressò: hem perdut el senyal de NOVA. Pots repetir el nivell."
       : runLevel === FINAL_LEVEL ? "Ressò: les tres naus són a casa. Gràcies, NOVA."
-      : isBossLevel(runLevel) ? `Ressò: corredor obert. Rumb a ${REGIONS[regionIndex(runLevel + 1)].name}.`
+      : isBossLevel(runLevel) ? `Ressò: corredor obert. Rumb a ${sectorName(runLevel + 1)}.`
       : "Ressò: tenim pas. Seguim cap a la següent balisa.";
     radio.hidden = true;
     const missionId = Object.keys(MISSIONS).find(id => MISSIONS[id] === mission);
@@ -1800,9 +2163,9 @@
     $("end-time").textContent = fmtTime(runTime);
     $("end-extra").textContent = `${isArcade() ? `Nivell ${runLevel} · ${currentRegion().name}` : "Vol lliure · " + (mission === MISSIONS.classic ? "Onades" : mission.name)} · ${difficulty().name} · Millor ratxa: ${bestCombo} ${bestCombo === 1 ? "baixa" : "baixes"}${mission === MISSIONS.sectors ? " · Objectius: " + sectorGoals + "/2" : ""}`;
     const next = $("btn-next-level");
-    next.classList.toggle("hidden", !(victory && isArcade() && !endless && runLevel < FINAL_LEVEL));
-    next.textContent = `Següent: nivell ${runLevel + 1}`;
-    $("btn-endless").classList.toggle("hidden", !victory || (isArcade() && runLevel < FINAL_LEVEL));
+    next.classList.toggle("hidden", !(victory && isArcade() && !endless && runLevel + 1 <= frontier()));
+    next.textContent = runLevel === FINAL_LEVEL ? "Obre la Frontera · Nivell 31" : `Següent: nivell ${runLevel + 1}`;
+    $("btn-endless").classList.toggle("hidden", !victory || isArcade());
 
     if (victory) A.victory();
     else A.gameOver();
@@ -1839,7 +2202,7 @@
         const offset = (i - (count - 1) / 2) * spread;
         const a = baseAngle + offset;
         bullets.push({
-          kind: "laser",
+          kind: "laser", plasma: player.parts?.weapon==="plasma" ? (player.plasmaSplash ?? 51) : 0,
           x: player.x + Math.cos(a) * 18,
           y: player.y + Math.sin(a) * 18,
           vx: Math.cos(a) * player.projSpeed,
@@ -1849,10 +2212,32 @@
           pierce: player.pierce,
           hits: new Set(),
           life: isArcade() ? Math.max(1.6, (H + 100) / (player.projSpeed * .85)) : 1.6,
-          color: player.overcharge > 0 ? "#ff9f1c" : "#ffc83a"
+          color: player.overcharge > 0 ? "#ff9f1c" : ({plasma:"#fbad72",ion:"#83f3ff",salvo:"#f1b3ff"}[player.parts?.weapon] || "#ffc83a")
         });
       }
+      if (player.parts?.weapon) player.partShots++;
+      const special = player.parts?.weapon==="twin" && player.partShots%(player.twinEvery ?? 3)===0 ? "twin"
+        : player.parts?.weapon==="salvo" && player.partShots%(player.salvoEvery ?? 5)===0 ? "salvo" : null;
+      if (special) {
+        const offsets = special==="twin" ? [-.18,.18] : [-.28,-.14,.14,.28];
+        for (const offset of offsets) {
+          const a=baseAngle+offset;
+          bullets.push({kind:"laser",x:player.x+Math.sign(offset)*(special==="twin"?12:17),y:player.y-15,
+            vx:Math.cos(a)*player.projSpeed,vy:Math.sin(a)*player.projSpeed,r:3.4,
+            dmg:player.damage*(special==="twin"?.52:.64),pierce:0,hits:new Set(),
+            life:Math.max(1.6,(H+100)/(player.projSpeed*.85)),color:special==="twin"?"#ffe09b":"#ecadff"});
+        }
+      }
       A.shoot();
+    }
+    if (player.parts?.utility==="rocket") {
+      player.partRocket -= dt;
+      if (player.partRocket<=0 && enemies.some(e=>!e.dead && e.y>=12)) {
+        player.partRocket=player.rocketPeriod ?? 5;
+        bullets.push({kind:"missile",x:player.x+18,y:player.y,vx:0,vy:-240,r:5.5,
+          dmg:player.damage*1.65,pierce:0,hits:new Set(),life:Math.max(2.8,H/310),color:"#fb923c"});
+        A.missile();
+      }
     }
 
     // Drones orbitals
@@ -1977,7 +2362,7 @@
         : isArcade() ? Math.min(23, 9 + wave * 3) : Math.min(34, 10 + wave * 4);
       if (enemies.length < cap) {
         const rateBase = Math.max(0.45, 1.38 - wave * 0.12);
-        spawnTimer = (isArcade() ? (boss ? 4.3 : arcadeWave().interval) : boss ? 2.2 : rateBase) * (runRule?.spawnRate ?? 1) * difficulty().spawn;
+        spawnTimer = (isArcade() ? (boss ? 4.3 : arcadeWave().interval) : boss ? 2.2 : rateBase) * (runRule?.spawnRate ?? 1) * difficulty().spawn * (currentRule()?.spawn ?? 1);
         const r = Math.random();
         if (isArcade()) {
           spawnArcadeFormation();
@@ -2107,6 +2492,16 @@
           b.hits.add(e);
           const bossBonus = e.isBoss && b.kind === "laser" && runDay === null ? 1 + .10 * player.pierce : 1;
           damageEnemy(e, b.dmg * bossBonus, b.color);
+          if (b.plasma) {
+            burst(e.x,e.y,"#fbad72",5,130);
+            let count=0;
+            for (const neighbor of enemies) {
+              if (neighbor!==e && !neighbor.dead && Math.hypot(neighbor.x-e.x,neighbor.y-e.y)<b.plasma) {
+                damageEnemy(neighbor,b.dmg*.32,"#fbad72");
+                if (++count===2) break;
+              }
+            }
+          }
           burst(b.x, b.y, b.color, 3, 75);
           if (b.pierce > 0) b.pierce -= 1;
           else { bullets.splice(i, 1); break; }
@@ -2362,6 +2757,11 @@
     overchargePill.classList.toggle("hidden", player.overcharge <= 0);
 
     if (boss) {
+      const attack = $("boss-attack");
+      const warning = boss.signature?.sig;
+      attack.hidden = !warning;
+      attack.textContent = warning ? warning.name : "";
+      if (warning) attack.style.color = warning.color;
       bossFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
     }
 
@@ -2503,6 +2903,29 @@
       ctx.moveTo(20, y + 22);
       ctx.lineTo(W - 20, y + 22);
       ctx.stroke();
+      if (boss?.signature) {
+        const {lanes,sig} = boss.signature;
+        const span = Math.max(8, W * .024);
+        ctx.strokeStyle = sig.color;
+        ctx.fillStyle = sig.color;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([]);
+        for (const lane of lanes) {
+          const x = lane * W;
+          ctx.globalAlpha = .17;
+          ctx.fillRect(x-span,y-22,span*2,44);
+          ctx.globalAlpha = .92;
+          ctx.beginPath();
+          ctx.moveTo(x-span, y-18);
+          ctx.lineTo(x, y-9);
+          ctx.lineTo(x+span, y-18);
+          ctx.moveTo(x-span, y+18);
+          ctx.lineTo(x, y+9);
+          ctx.lineTo(x+span, y+18);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
       if (boss?.safeGap) {
         const x = boss.safeGap * W;
         const span = W * .115;
@@ -2726,7 +3149,7 @@
     }
     NovaArt.drawShip(ctx, p.shipId, reduceMotion.matches ? 0 : runTime, {
       dash: p.dashTime > 0, flash: p.hitFlash > 0,
-      thrust: Math.min(1, Math.hypot(p.vx, p.vy) / p.speed), steady: reduceMotion.matches
+      thrust: Math.min(1, Math.hypot(p.vx, p.vy) / p.speed), steady: reduceMotion.matches, parts:p.parts
     });
     ctx.restore();
   }
@@ -2802,7 +3225,7 @@
     else if (type === "boss") ctx.rotate(Math.sin(t * .8) * .12);
     else if (isArcade()) ctx.rotate(Math.PI);
     else if (player) ctx.rotate(Math.atan2(player.y - e.y, player.x - e.x) + Math.PI / 2);
-    NovaArt.drawEnemy(ctx, type, t, {radius: e.r, flash: e.flash > 0, elite: e.elite});
+    NovaArt.drawEnemy(ctx, type, t, {radius: e.r, flash: e.flash > 0, elite: e.elite, bossStyle: e.bossStyle});
     ctx.restore();
     drawFireCue(e);
     if (e.elite) {
@@ -2831,6 +3254,76 @@
     render();
     requestAnimationFrame(loop);
   }
+
+  // The tabs remain reachable even at the bottom of a long campaign/shop page.
+  const menuTabs = [...document.querySelectorAll("[data-menu-tab]")];
+  const menuPages = menuTabs.map(tab=>$(tab.getAttribute("aria-controls")));
+  const menuScroll = $("menu-scroll");
+  const menuPositions = [0,0,0];
+  let menuPage = 1, menuMotion = null, swipe = null, suppressMenuClick = 0;
+  function showMenuPage(i,{reset=false,animate=true}={}) {
+    if (mode!=="menu" || !menuPages[i]) return;
+    const old = menuPage;
+    const focusLeaving = old!==i && menuPages[old].contains(document.activeElement);
+    menuPositions[old]=menuScroll.scrollTop;
+    menuPage=i;
+    menuMotion?.cancel();
+    menuTabs.forEach((tab,j)=>{
+      tab.setAttribute("aria-selected",String(j===i));
+      tab.tabIndex=j===i?0:-1;
+      menuPages[j].hidden=j!==i;
+    });
+    menuScroll.scrollTop=reset?0:menuPositions[i];
+    if (focusLeaving) menuTabs[i].focus({preventScroll:true});
+    if (old!==i && animate && !reduceMotion.matches) {
+      menuMotion=menuPages[i].animate([{transform:`translateX(${i>old?18:-18}%)`,opacity:.57},
+        {transform:"translateX(0)",opacity:1}],{duration:225,easing:"cubic-bezier(.16,.85,.25,1)"});
+    }
+  }
+  menuTabs.forEach((tab,i)=>tab.addEventListener("click",()=>showMenuPage(i)));
+  $("workshop-ship").addEventListener("change",e=>{
+    if (mode!=="menu" || !fleet.owned.includes(e.target.value)) return;
+    selectedShipId=e.target.value;
+    refreshHangar();
+  });
+  document.querySelectorAll("[data-menu-jugar]").forEach(b=>b.addEventListener("click",()=>{
+    showMenuPage(1,{reset:true}); $("tab-jugar").focus({preventScroll:true});
+  }));
+  document.querySelectorAll("[data-menu-taller]").forEach(b=>b.addEventListener("click",()=>{
+    showMenuPage(0,{reset:true}); $("tab-taller").focus({preventScroll:true});
+  }));
+  document.querySelector(".menu-dock").addEventListener("keydown",e=>{
+    const i={ArrowLeft:menuPage-1,ArrowRight:menuPage+1,Home:0,End:2}[e.key];
+    if (i===undefined) return;
+    e.preventDefault();
+    const next=Math.max(0,Math.min(2,i));
+    showMenuPage(next); menuTabs[next].focus({preventScroll:true});
+  });
+  menuScroll.addEventListener("pointerdown",e=>{
+    if (mode!=="menu" || e.pointerType==="mouse" || !e.isPrimary || e.target.closest("select,input,textarea,a")) return;
+    swipe={id:e.pointerId,x:e.clientX,y:e.clientY,horizontal:false};
+  });
+  menuScroll.addEventListener("pointermove",e=>{
+    if (!swipe || swipe.id!==e.pointerId) return;
+    const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
+    if (swipe.horizontal || Math.abs(dx)<13 && Math.abs(dy)<13) return;
+    if (Math.abs(dx)<Math.abs(dy)*1.22) {swipe=null;return;}
+    swipe.horizontal=true;
+    menuScroll.setPointerCapture(e.pointerId);
+  });
+  menuScroll.addEventListener("pointerup",e=>{
+    if (!swipe || swipe.id!==e.pointerId) return;
+    const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;
+    if (swipe.horizontal || (Math.abs(dx)>40 && Math.abs(dx)>Math.abs(dy)*1.4)) suppressMenuClick=performance.now()+360;
+    const next=menuPage+(dx<0?1:-1);
+    if (Math.abs(dx)>=Math.min(67,menuScroll.clientWidth*.19) && Math.abs(dx)>Math.abs(dy)*1.35) showMenuPage(next);
+    swipe=null;
+  });
+  menuScroll.addEventListener("pointercancel",()=>{swipe=null;});
+  menuScroll.addEventListener("lostpointercapture",e=>{if(e.target===menuScroll && swipe?.id===e.pointerId) swipe=null;});
+  menuScroll.addEventListener("click",e=>{
+    if (performance.now()<suppressMenuClick && e.detail!==0) {e.preventDefault();e.stopImmediatePropagation();}
+  },true);
 
   // --- BOTONS DE LA INTERFÍCIE ---
   buildHangar();
@@ -2863,10 +3356,15 @@
   });
   $("btn-play").addEventListener("click", () => startGame(selectedShipId));
   $("btn-next-level").addEventListener("click", () => {
-    if (mode !== "ended" || !isArcade() || !lastRunVictory || endless || runLevel >= FINAL_LEVEL || runLevel + 1 > frontier()) return;
+    if (mode !== "ended" || !isArcade() || !lastRunVictory || endless || runLevel + 1 > frontier()) return;
     selectedLevel = runLevel + 1;
     campaignPage = regionIndex(selectedLevel);
     startGame(selectedShipId, selectedLevel);
+  });
+  $("end-workshop").addEventListener("click",()=>{
+    if (mode!=="ended" || !isArcade()) return;
+    goHome(0);
+    $("tab-taller").focus({preventScroll:true});
   });
   $("btn-retry").addEventListener("click", () => startGame(selectedShipId, runLevel));
   $("btn-restart-pause").addEventListener("click", () => startGame(selectedShipId, runLevel));
@@ -2876,6 +3374,7 @@
   $("btn-home-end").addEventListener("click", goHome);
 
   $("btn-endless").addEventListener("click", () => {
+    if (isArcade() || mode !== "ended" || !lastRunVictory) return;
     endless = true;
     finalSquad = null;
     endScreen.classList.add("hidden");
