@@ -105,23 +105,97 @@
     return true;
   }
   const MISSIONS = {
-    arcade: { name: "Normal · Arcade", duration: 24, waves: 6, bossHp: 1120 },
+    arcade: { name: "Normal · Arcade", duration: 24, waves: 8, bossHp: 1120 },
     quick: { name: "Exprés", duration: 26, waves: 4, bossHp: 1120 },
     classic: { name: "Clàssic", duration: 32, waves: 6, bossHp: 1650 },
     sectors: { name: "Sectors", duration: 28, waves: 5, bossHp: 1470 },
     daily: { name: "Repte diari", duration: 27, waves: 5, bossHp: 1380 }
   };
   const ARCADE_WAVES = [
-    { interval: 2.45, guns: 1, shipTypes: ["scout", "rock", "scout"] },
-    { interval: 2.26, guns: 1, shipTypes: ["scout", "shooter", "rock"] },
-    { interval: 2.10, guns: 2, shipTypes: ["shooter", "scout", "cruiser", "rock"] },
-    { interval: 1.94, guns: 2, shipTypes: ["scout", "cruiser", "shooter", "rock"] },
-    { interval: 1.78, guns: 3, shipTypes: ["shooter", "cruiser", "scout", "shooter", "rock"] }
+    { interval: 5.45, guns: 1, shape: "wedge", line: ["scout","scout","scout","scout","scout"], dive: 4.7 },
+    { interval: 5.15, guns: 1, shape: "sweep", line: ["scout","scout","shooter","scout","scout"], dive: 4.1 },
+    { interval: 4.94, guns: 2, shape: "arch", line: ["scout","shooter","scout","scout","shooter","scout"], dive: 3.8 },
+    { interval: 4.68, guns: 2, shape: "steps", line: ["scout","cruiser","scout","scout","shooter","scout"], dive: 3.4 },
+    { interval: 4.45, guns: 3, shape: "pincer", line: ["scout","shooter","scout","cruiser","scout","shooter","scout"], dive: 3.05 },
+    { interval: 4.30, guns: 3, shape: "double", line: ["shooter","scout","scout","cruiser","scout","scout","shooter"], dive: 2.96 },
+    { interval: 4.15, guns: 3, shape: "flanks", line: ["scout","cruiser","scout","shooter","scout","cruiser","scout"], dive: 2.87 }
   ];
-  const arcadeWave = () => ARCADE_WAVES[Math.min(ARCADE_WAVES.length - 1, wave - 1)];
+  const CAMPAIGN_KEY = "nova_arcade_campaign_v1";
+  const REGIONS = [
+    {name:"Òrbita de Vesta", tone:[74,154,255], order:[0,1,2,3,4,5,6]},
+    {name:"Cinturó de Cendra", tone:[229,136,68], order:[1,0,3,2,5,4,6]},
+    {name:"Nebulosa Violeta", tone:[186,105,227], order:[2,1,0,4,3,6,5]},
+    {name:"Bretxa de Gel", tone:[82,209,220], order:[0,2,4,1,6,3,5]},
+    {name:"Frontera Carmesina", tone:[233,95,113], order:[1,3,0,5,2,4,6]},
+    {name:"Nucli del Buit", tone:[162,116,237], order:[2,0,4,3,6,5,1]}
+  ];
+  const ROUTE_STORY = [
+    ["NOVA, aquí Ressò. Hem perdut el contacte amb tres naus. Segueix la nostra balisa.",
+     "La balisa és un repetidor. Les naus desaparegudes són més lluny.",
+     "Hem recuperat un enregistrament: un comboi enemic se les ha endut.",
+     "El comboi travessa un bloqueig. Deixa oberta la ruta per als nostres.",
+     "El Sentinella de Vesta tanca el pas. Si cau, podrem seguir el comboi."],
+    ["El senyal rebota entre les restes del cinturó. Et marquem el corredor.",
+     "Una de les naus ens envia les seves coordenades. Encara hi ha tripulació a bord.",
+     "El comboi deixa una patrulla enrere. Neteja el corredor perquè s’hi acosti el rescat.",
+     "Els equips de rescat ja tenen la primera nau. Ens falten les altres dues.",
+     "El Custodi de Cendra guarda les dades del comboi. Recuperem-les."],
+    ["Les dades assenyalen una estació amagada a la nebulosa.",
+     "Dins la nebulosa, els nostres sensors fallen. Les patrulles et poden veure abans que tu.",
+     "La segona nau surt de l’estació. Aguanta la ruta fins que ens arribi.",
+     "Ja la tenim. El comboi ha endut l’última nau cap a la Bretxa.",
+     "L’Espectre bloqueja la sortida. Obre’ns pas cap al gel."],
+    ["La Bretxa de Gel és l’únic pas fins a la frontera. Baixa-hi amb nosaltres al darrere.",
+     "La tripulació de l’última nau ha pogut encendre la ràdio un instant.",
+     "Diuen que han amagat la clau del salt. Ara sabem com tornar-los a casa.",
+     "El comboi està preparant l’últim salt. Netegem l’accés al repetidor.",
+     "La Guàrdia del Gel no es mou del pas. Creua’l abans que perdem el senyal."],
+    ["Els enemics han tancat la frontera. Entra pel corredor que ens han marcat.",
+     "Hi ha un sabotatge des de dins del comboi. Encara ens estan ajudant.",
+     "La clau ha arribat. Ara només ens cal arribar a l’última nau.",
+     "El comboi es desfà i la tripulació es dirigeix cap a nosaltres. Cobreix-la.",
+     "El Mariscal Carmesí és l’última barrera abans del Nucli."],
+    ["Ja som al Nucli. L’última nau és a tocar, però té el motor malmès.",
+     "La remolcarem. Tu evita que les patrulles tallin el cable.",
+     "El Devorador ha localitzat el remolc. Mantén la via lliure.",
+     "Tothom és fora de perill, però la sortida es tanca. El següent pas és l’últim.",
+     "NOVA, Ressò ja és a l’altra banda. Derrota el Devorador i torna a casa."]
+  ];
+  const CAMPAIGN_BOSSES = ["Sentinella de Vesta", "Custodi de Cendra", "Espectre Violeta",
+    "Guàrdia del Gel", "Mariscal Carmesí", "Devorador d’Estrelles"];
+  const LEVELS_PER_REGION = 5;
+  const FINAL_LEVEL = REGIONS.length * LEVELS_PER_REGION;
+  const regionIndex = n => Math.floor((n - 1) / LEVELS_PER_REGION);
+  let campaignCleared = 0;
+  try {
+    const saved = JSON.parse(localStorage.getItem(CAMPAIGN_KEY) || "{}");
+    campaignCleared = Math.min(FINAL_LEVEL, earnedNumber(saved?.cleared));
+  } catch {}
+  const frontier = () => Math.min(FINAL_LEVEL, campaignCleared + 1);
+  let selectedLevel = frontier(), campaignPage = regionIndex(selectedLevel), runLevel = 1;
+  let campaignSaveFailed = false;
+  const currentRegion = () => REGIONS[regionIndex(runLevel)];
+  const isBossLevel = level => level % LEVELS_PER_REGION === 0;
+  const routeBeat = level => ROUTE_STORY[regionIndex(level)][(level - 1) % LEVELS_PER_REGION];
+  const arcadeWave = () => {
+    const index = Math.min(ARCADE_WAVES.length - 1, wave - 1);
+    const base = ARCADE_WAVES[index];
+    return runLevel <= 5 || endless ? base
+      : {...base, shape: ARCADE_WAVES[currentRegion().order[index]].shape};
+  };
+  function completeArcadeLevel() {
+    if (runLevel !== campaignCleared + 1 || runLevel > FINAL_LEVEL) return;
+    campaignCleared = runLevel;
+    selectedLevel = frontier();
+    campaignPage = regionIndex(selectedLevel);
+    try {
+      localStorage.setItem(CAMPAIGN_KEY, JSON.stringify({cleared:campaignCleared}));
+      campaignSaveFailed = false;
+    } catch { campaignSaveFailed = true; }
+  }
   const rangedShip = type => type === "shooter" || type === "cruiser";
   const narrowArcade = () => W < 760;
-  const activeGunners = () => enemies.filter(e => !e.dead && rangedShip(e.type));
+  const activeGunners = () => enemies.filter(e => !e.dead && rangedShip(e.type) && e.formation?.state !== "retreat");
   const SECTORS = [
     { type: "supply", label: "Balisa de subministraments", hint: "Vola fins a la balisa blava" },
     { type: "ion", label: "Tempesta iònica", hint: "Surt dels cercles abans que s’encenguin" },
@@ -138,14 +212,19 @@
   ];
   const radio = $("mission-radio");
   let radioTimer = 0;
-  function showSectorStory() {
-    const beat = mission === MISSIONS.sectors && !endless ? SECTOR_STORY[wave - 1] : null;
-    radioTimer = beat ? 7 : 0;
+  function showRadio(beat, duration = 7) {
+    radioTimer = beat ? duration : 0;
     radio.hidden = !beat;
     if (beat) {
       $("radio-source").textContent = beat[0];
       $("radio-line").textContent = beat[1];
     }
+  }
+  function showSectorStory() {
+    showRadio(mission === MISSIONS.sectors && !endless ? SECTOR_STORY[wave - 1] : null);
+  }
+  function showArcadeStory() {
+    showRadio([`RESSÒ · NIVELL ${runLevel}`, routeBeat(runLevel)], 8.5);
   }
   const sectorHud = $("sector-pill");
   const waveProgress = $("wave-progress");
@@ -359,26 +438,79 @@
   let freeMission = "quick";
   let selectedMission = "arcade";
   let mission = MISSIONS.arcade;
-  let formation = 0, arcadeHeading = 1;
+  let formation = 0, arcadeHeading = 1, arcadeDiveIn = 0;
   const isArcade = () => mission === MISSIONS.arcade;
   const arcadeY = () => Math.max(24, H - (touchActive ? Math.min(108, Math.max(96, H * .20)) : Math.min(72, Math.max(49, H * .145))));
   let runDay = null;
   let runRule = null;
   let dailyRefreshDay = null;
+  const campaignStops = Array.from({length:LEVELS_PER_REGION}, (_,i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "campaign-stop";
+    button.append(document.createElement("span"), document.createElement("small"));
+    button.addEventListener("click", () => {
+      const n = campaignPage * LEVELS_PER_REGION + i + 1;
+      if (mode !== "menu" || n > frontier()) return;
+      selectedLevel = n;
+      A.click();
+      refreshCampaignRoute();
+      refreshHangar();
+    });
+    $("campaign-stops").append(button);
+    return button;
+  });
+  function refreshCampaignRoute() {
+    $("campaign-route").hidden = selectedGameplay !== "arcade";
+    $("campaign-name").textContent = REGIONS[campaignPage].name;
+    $("campaign-page").textContent = `Sector ${campaignPage + 1} de ${REGIONS.length}`;
+    $("campaign-progress").textContent = `${campaignCleared} / ${FINAL_LEVEL} superats`;
+    $("campaign-prev").disabled = campaignPage === 0;
+    $("campaign-next").disabled = campaignPage === REGIONS.length - 1;
+    campaignStops.forEach((b,i) => {
+      const n = campaignPage * LEVELS_PER_REGION + i + 1;
+      const done = n <= campaignCleared;
+      b.disabled = n > frontier();
+      b.classList.toggle("done", done);
+      b.setAttribute("aria-pressed", String(n === selectedLevel));
+      b.classList.toggle("boss-stop", isBossLevel(n));
+      b.setAttribute("aria-label", `Nivell ${n}, ${b.disabled ? "bloquejat" : done ? "superat" : "disponible"}${isBossLevel(n) ? ", boss" : ""}`);
+      b.firstChild.textContent = n;
+      b.lastChild.textContent = done ? "✓" : isBossLevel(n) ? "BOSS" : b.disabled ? "🔒" : "▶";
+    });
+    const inPage = regionIndex(selectedLevel) === campaignPage;
+    const note = campaignPage > regionIndex(frontier())
+      ? `Sector bloquejat. Supera el nivell ${campaignPage * LEVELS_PER_REGION} per arribar-hi.`
+      : inPage ? `Nivell ${selectedLevel} seleccionat · ${selectedLevel <= campaignCleared ? "repetible" : "següent repte"}`
+      : `Tens seleccionat el nivell ${selectedLevel}, en un altre sector.`;
+    $("campaign-level-note").textContent = note;
+    $("campaign-briefing").textContent = inPage ? routeBeat(selectedLevel)
+      : "Els bosses marquen el final de cada sector.";
+    $("campaign-save-note").hidden = !campaignSaveFailed;
+    $("campaign-save-note").textContent = "Progrés disponible ara, però el navegador no l’ha pogut desar.";
+  }
+  for (const [id,delta] of [["campaign-prev",-1],["campaign-next",1]]) {
+    $(id).addEventListener("click", () => {
+      if (mode !== "menu") return;
+      campaignPage = Math.max(0, Math.min(REGIONS.length - 1, campaignPage + delta));
+      refreshCampaignRoute();
+    });
+  }
   function refreshMissionMenu() {
     const { day, rule } = dayInfo();
     dailyRefreshDay = day;
     const dailyBest = stats.daily?.day === day ? stats.daily.score : 0;
     const hints = {
-      arcade: "Cinc onades cada cop més intenses i un cap final. Mou-te per la part inferior i dispara sempre cap amunt.",
-      quick: "Tres onades curtes i el cap final. Ideal per a una partida ràpida.",
-      classic: "Cinc onades i el cap final. El recorregut original de NOVA.",
+      arcade: "Segueix la balisa de Ressò. Cada sector té quatre missions amb esquadrons i un cinquè nivell amb boss. Cada nivell dura uns tres minuts.",
+      quick: "Tres onades curtes i el boss final. Ideal per a una partida ràpida.",
+      classic: "Cinc onades i el boss final. El recorregut original de NOVA.",
       sectors: "La flota Ressò ha quedat atrapada darrere un cementiri de naus. Obre-li pas abans que arribi el Devorador. Rècord: " + (stats.sectorBest ?? 0).toLocaleString("ca-ES") + ".",
       daily: `${rule.name} · ${rule.hint} Rècord d’avui: ${dailyBest.toLocaleString("ca-ES")}.`
     };
     document.querySelectorAll("[data-gameplay]").forEach(b =>
       b.setAttribute("aria-pressed", String(b.dataset.gameplay === selectedGameplay)));
     $("free-missions").hidden = selectedGameplay === "arcade";
+    refreshCampaignRoute();
     const arcade = selectedGameplay === "arcade";
     document.querySelector(".keyboard-note").textContent = arcade
       ? "← → o A/D per moure’t · Dispar automàtic · Espai: Impuls · E: EMP"
@@ -532,7 +664,7 @@
     speedShot: {desc:"+20% de velocitat i +2,5 px de radi: és més fàcil encertar.", apply:p => {
       p.projSpeed *= 1.20; p.projRadius += 2.5;
     }},
-    pierce: {desc:"Travessa +1 enemic i fa +10% de dany al cap.", apply:p => {p.pierce++;}},
+    pierce: {desc:"Travessa +1 enemic i fa +10% de dany al boss.", apply:p => {p.pierce++;}},
     hull: {desc:"+22 de vida màxima i recuperes 28 de vida.", apply:p => {
       p.maxHp += 22; p.hp = Math.min(p.maxHp, p.hp + 28);
     }},
@@ -605,7 +737,8 @@
     buy.textContent = owned ? "" : `Comprar ${SHIPS[id].name} · ${price} crèdits`;
     const play = $("btn-play");
     play.disabled = !owned;
-    play.textContent = owned ? "Jugar amb " + SHIPS[id].name : "Nau bloquejada";
+    play.textContent = owned ? selectedMission === "arcade"
+      ? `Jugar nivell ${selectedLevel} · ${SHIPS[id].name}` : "Jugar amb " + SHIPS[id].name : "Nau bloquejada";
     for (const card of $("fleet-grid").querySelectorAll(".ship-card")) {
       const own = fleet.owned.includes(card.dataset.ship);
       card.classList.toggle("active", card.dataset.ship === id);
@@ -714,7 +847,7 @@
   let hitStop = 0;
   let shake = 0;
   let bannerTimer = 0;
-  let bossDefeatedOnce = false;
+  let bossDefeatedOnce = false, lastRunVictory = false, finalSquad = null;
 
   let player = null;
   let bullets = [];
@@ -902,8 +1035,10 @@
     };
   }
 
-  function startGame(shipId = selectedShipId) {
+  function startGame(shipId = selectedShipId, level = selectedLevel) {
     if (!fleet.owned.includes(shipId) || (mode === "menu" && !fleet.owned.includes(inspectedShipId))) return;
+    if (selectedMission === "arcade" && (!Number.isInteger(level) || level < 1 || level > frontier())) return;
+    runLevel = selectedMission === "arcade" ? level : 1;
     A.unlock();
     A.click();
     selectedShipId = shipId;
@@ -934,6 +1069,8 @@
     waveTimer = mission.duration;
     endless = false;
     bossDefeatedOnce = false;
+    lastRunVictory = false;
+    finalSquad = null;
     runTime = 0;
     score = 0;
     kills = 0;
@@ -944,6 +1081,8 @@
     hudTick = 0;
     spawnTimer = 0.5;
     formation = 0;
+    arcadeDiveIn = 4.4;
+    arcadeDiveSide = runLevel % 2 === 0;
     arcadeHeading = 1;
     shake = 0;
     hitStop = 0;
@@ -954,6 +1093,7 @@
     creditedBounty = 0;
     resetMeteors();
     resetSector();
+    if (isArcade()) showArcadeStory();
     startScreen.classList.add("hidden");
     levelupScreen.classList.add("hidden");
     pauseScreen.classList.add("hidden");
@@ -965,7 +1105,7 @@
     $("move-keys").textContent = isArcade() ? "← →" : "WASD";
     syncControls();
 
-    showBanner(sector?.hint || (runRule ? runRule.name.toLocaleUpperCase("ca-ES") : "ONADA 1 · INICI"), 2.4);
+    showBanner(sector?.hint || (isArcade() ? `NIVELL ${runLevel} · ${currentRegion().name.toLocaleUpperCase("ca-ES")}` : runRule ? runRule.name.toLocaleUpperCase("ca-ES") : "ONADA 1 · INICI"), 2.4);
     updateHud();
   }
 
@@ -1071,8 +1211,9 @@
   }
 
   function scaleHp(base) {
-    const w = endless ? wave + 2 : wave;
-    return Math.round(base * (1 + (w - 1) * 0.28) * (runRule?.enemyHp ?? 1) * difficulty().hp);
+    const w = endless ? wave + 2 : isArcade() && wave > 5 ? 5 + (wave - 5) * .55 : wave;
+    const levelScale = isArcade() ? 1 + (narrowArcade() ? .0105 : .0065) * (runLevel - 1) : 1;
+    return Math.round(base * (1 + (w - 1) * 0.28) * (runRule?.enemyHp ?? 1) * difficulty().hp * levelScale);
   }
 
   function spawnEnemy(type) {
@@ -1129,32 +1270,117 @@
     }
   }
 
-  function spawnArcadeFormation() {
+  function spawnArcadeFormation(resolution = false) {
     const n = formation++;
     const config = arcadeWave();
-    const count = boss ? 1 : wave >= 3 || n % 3 === 2 ? 3 : 2;
-    const armed = runDifficulty === "hard" ? n >= 2 : runDifficulty === "normal" && n >= 4;
-    const types = wave === 1 && armed ? ["scout", "rock", "shooter"] : config.shipTypes;
-    const lanes = [[.22, .45, .68], [.78, .55, .32], [.50, .26, .74]];
+    const mirror = (n + runLevel - 1) % 2 !== 0;
+    const direction = mirror ? 1 : -1;
+    const escort = Boolean(boss);
+    const line = escort ? ["scout","scout","scout"] : [...config.line];
+    if (wave === 1 && ((runDifficulty === "hard" && n >= 1) || (runDifficulty === "normal" && n >= 2))) line[2] = "shooter";
+    const count = line.length;
+    const packetOffset = n % 2 === 0 ? 0 : .065;
     for (let i = 0; i < count; i++) {
-      let type = types[(n + i) % types.length];
-      let entryX = W * lanes[n % lanes.length][i];
-      if (rangedShip(type)) {
-        const gunners = activeGunners();
-        const cap = boss ? 1 : config.guns;
-        const side = entryX < W / 2 || (entryX === W / 2 && n % 2 === 0);
-        const outer = side ? [.19, .81, .34, .66] : [.81, .19, .66, .34];
-        const positions = !narrowArcade() ? [entryX, W * .22, W * .50, W * .78]
-          : wave <= 2 && runDifficulty === "easy" ? [entryX, ...outer.map(r => W * r)] : outer.map(r => W * r);
-        const separation = Math.min(115, W * (narrowArcade() ? .17 : .2));
-        const open = positions.find(x => gunners.every(e => Math.abs(e.entryX - x) >= separation));
-        if (gunners.length >= cap || open === undefined) type = "scout";
-        else entryX = open;
-      }
+      let type = line[i];
+      if (rangedShip(type) && activeGunners().length >= config.guns) type = "scout";
+      const u = i / (count - 1);
+      const nX = ((mirror ? 1 - u : u) - .5) * (escort ? .42 : .70);
+      const shape = config.shape;
+      const shapeY = shape === "wedge" ? 1 - Math.abs(2 * u - 1)
+        : shape === "arch" ? Math.abs(2 * u - 1)
+        : shape === "sweep" ? u
+        : shape === "steps" ? (i % 3) / 2
+        : shape === "double" ? (i % 2 ? .88 : .16)
+        : shape === "flanks" ? (Math.abs(u - .5) >= .31 ? .80 : u === .5 ? 0 : .38)
+        : i % 2 ? .14 : .90;
       spawnEnemy(type);
       const e = enemies[enemies.length - 1];
-      e.entryX = e.x = entryX;
-      e.y = -e.r - 10 - (n % 3 === 2 ? i * 18 : (i % 2) * 8);
+      e.finalSquad = resolution;
+      e.entryX = W * (.5 + nX);
+      e.x = W * (.5 + direction * .56);
+      e.y = -60;
+      e.formation = {
+        group:n, stage:wave, x:.5 + nX,
+        y:(escort ? .41 : .18 + shapeY * .13) + packetOffset,
+        side:direction, age:-i * .17, approach:rangedShip(type) ? 2.75 : 1.65,
+        state:"enter", turn:0, diveFromX:0, diveFromY:0, diveToX:0, speedY:0
+      };
+      if (rangedShip(type)) e.formation.y += type === "cruiser" ? .105 : .065;
+      if (["pincer","flanks"].includes(shape) && i >= count / 2) {
+        e.formation.side = -direction;
+        e.x = W * (.5 - direction * .56);
+      }
+    }
+  }
+
+  function orderArcadeDive(dt) {
+    arcadeDiveIn -= dt;
+    if (arcadeDiveIn > 0) return;
+    const delay = arcadeWave().dive * Math.sqrt(difficulty().spawn);
+    const limit = wave >= 4 ? 2 : 1;
+    const active = enemies.filter(e => !e.dead && ["warn","dive"].includes(e.formation?.state)).length;
+    const options = enemies.filter(e => !e.dead && !e.finalSquad && !rangedShip(e.type) && e.formation?.state === "hold" && e.formation.stage === wave);
+    if (!options.length || active >= limit) { arcadeDiveIn = .25; return; }
+    options.sort((a,b) => a.formation.group - b.formation.group ||
+      (arcadeDiveSide ? a.x - b.x : b.x - a.x));
+    arcadeDiveSide = !arcadeDiveSide;
+    const e = options[0];
+    e.formation.state = "warn";
+    e.formation.turn = .52;
+    arcadeDiveIn = delay;
+  }
+
+  let arcadeDiveSide = false;
+  function updateFormationShip(e, dt) {
+    const f = e.formation;
+    f.age += dt;
+    const dockX = Math.min(W - e.r - 3, Math.max(e.r + 3, f.x * W));
+    const dockY = Math.min(Math.max(57, arcadeY() - 98), Math.max(50, arcadeY() * f.y));
+    if (f.state === "retreat") {
+      e.fireCue = 0;
+      e.y -= 175 * dt;
+      e.x += 35 * f.side * dt;
+      return;
+    }
+    if (f.state === "enter") {
+      if (f.age <= 0) return;
+      const t = Math.min(1, f.age / f.approach);
+      const z = t * t * (3 - 2 * t);
+      const from = W * (.5 + f.side * .56);
+      e.x = from + (dockX - from) * z + f.side * Math.min(80, W * .105) * Math.sin(Math.PI * t);
+      e.y = -60 + (dockY + 60) * z + Math.min(115, arcadeY() * .15) * Math.sin(Math.PI * t);
+      if (t >= 1) f.state = "hold";
+      return;
+    }
+    if (f.state === "dive") {
+      f.turn += dt;
+      const t = Math.min(1, f.turn / f.speedY);
+      e.x = f.diveFromX + (f.diveToX - f.diveFromX) * t + f.side * Math.min(58, W * .12) * Math.sin(Math.PI * t);
+      e.y = f.diveFromY + (H + e.r + 22 - f.diveFromY) * t;
+      return;
+    }
+    const sway = Math.sin(runTime * (wave > 3 ? 1.75 : 1.32) + f.group * .65) * Math.min(22, W * .055);
+    const rowBob = Math.sin(runTime * 2 + f.group) * 3.5;
+    e.x = Math.min(W - e.r - 3, Math.max(e.r + 3, dockX + sway));
+    e.y = dockY + rowBob;
+    if (f.state === "warn") {
+      f.turn -= dt;
+      e.fireCue = .38 + .62 * (1 - Math.max(0, f.turn / .52));
+      if (f.turn <= 0) {
+        f.state = "dive";
+        f.turn = 0;
+        f.diveFromX = e.x;
+        f.diveFromY = e.y;
+        f.diveToX = Math.min(W - 27, Math.max(27, player.x + (wave >= 3 ? f.side * 32 : 0)));
+        f.speedY = Math.max(.84, (H - e.y) / (178 + wave * 15));
+        e.fireCue = 0;
+      }
+    } else if (rangedShip(e.type) && tickEnemyGun(e, dt)) {
+      e.fireCd = e.type === "cruiser" ? 2.7 : 2.15;
+      const aim = Math.atan2(e.x - player.x, Math.max(60, player.y - e.y));
+      const focus = Math.max(-1.06, Math.min(1.06, aim));
+      const fan = runDifficulty === "easy" ? [-.36, 0, .36] : [focus - .27, focus, focus + .27];
+      arcadeVolley(e, e.type === "cruiser" ? fan : [focus], 205, e.type === "cruiser" ? 16 : 12, "#e879f9");
     }
   }
 
@@ -1167,6 +1393,7 @@
   }
 
   function updateArcadeEnemy(e, dt) {
+    if (e.formation) { updateFormationShip(e, dt); return; }
     e.pathAge += dt;
     const r = e.r + 9;
     const sway = e.type === "scout" ? 36 : 18;
@@ -1200,22 +1427,58 @@
     const targetX = W / 2 + Math.sin(runTime * (narrowArcade() ? .90 : .95)) * Math.min(W * .29, narrowArcade() ? 170 : 250);
     b.x += (targetX - b.x) * Math.min(1, dt * 3);
     b.timer -= dt;
+    const preparesGap = narrowArcade() && runDifficulty !== "easy" && (b.phase + 1) % 3 === 1;
+    if (preparesGap && b.timer < .59 && !b.safeGap) {
+      b.gapSide = !b.gapSide;
+      b.safeGap = b.gapSide ? .29 : .71;
+    }
     b.fireCue = 1 - Math.min(1, Math.max(0, b.timer) / .36);
     if (b.timer > 0) return;
     b.fireCue = 0;
     b.phase = (b.phase + 1) % 3;
     const aim = Math.atan2(b.x - player.x, Math.max(60, player.y - b.y));
     if (b.phase === 0) arcadeVolley(b, [aim - .19, aim + .19], 245, 16, "#ff5c5c");
-    else if (b.phase === 1) arcadeVolley(b, [-.62, -.31, 0, .31, .62], 193, 15, "#fbbf24");
+    else if (b.phase === 1 && b.safeGap) {
+      const gap = W * b.safeGap;
+      const dy = Math.max(48, arcadeY() - b.y - b.r * .6);
+      const lanes = [.08,.20,.32,.44,.56,.68,.80,.92].map(x => W * x);
+      const angles = lanes.filter(x => Math.abs(x - gap) > W * .17).map(x => Math.atan2(b.x - x, dy));
+      arcadeVolley(b, angles, 218, 15, "#fbbf24");
+      b.safeGap = null;
+    } else if (b.phase === 1) arcadeVolley(b, [-.62, -.31, 0, .31, .62], 193, 15, "#fbbf24");
     else {
       arcadeVolley(b, [-.45, 0, .45], 275, 17, "#e879f9");
     }
     b.timer = (b.hp < b.maxHp * .42 ? 1.38 : 2.05) * bossInterval();
   }
 
+  function beginFinalSquad() {
+    finalSquad = {at:runTime, packets:0};
+    showBanner("ÚLTIM ESQUADRÓ", 2);
+    showRadio(["RESSÒ · ÚLTIMA ONADA","Resisteix fins que es retiri la patrulla, o destrueix-la per avançar abans."]);
+  }
+  function tickFinalSquad() {
+    const elapsed = runTime - finalSquad.at;
+    if ((finalSquad.packets === 0 && elapsed >= .65) ||
+        (finalSquad.packets === 1 && elapsed >= 8.3)) {
+      spawnArcadeFormation(true);
+      finalSquad.packets++;
+    }
+    const clear = finalSquad.packets === 2 && elapsed >= 12 && !enemies.some(e => !e.dead && e.finalSquad);
+    if (clear || elapsed >= 32) {
+      if (!clear) {
+        for (const e of enemies) if (!e.dead && e.finalSquad) e.formation.state = "retreat";
+        showBanner("CORREDOR OBERT", 1.3);
+      }
+      enemyBullets.length = 0;
+      victoryTimer = .48;
+    }
+  }
+
   function spawnBoss() {
     const mult = endless ? 1 + (wave - mission.waves) * 0.45 : 1;
-    const hp = Math.round(mission.bossHp * mult * difficulty().hp);
+    const levelScale = isArcade() ? 1 + (narrowArcade() ? .015 : .010) * (runLevel - 1) : 1;
+    const hp = Math.round(mission.bossHp * mult * difficulty().hp * levelScale);
     boss = {
       type: "boss", isBoss: true, arrivedAt: runTime,
       x: W / 2, y: -90, vx: 0, vy: 0, r: 48,
@@ -1226,7 +1489,10 @@
     };
     enemies.push(boss);
     bossHud.classList.remove("hidden");
-    showBanner("⚠ EL DEVORADOR D'ESTRELLES", 2.8);
+    const name = isArcade() && !endless ? CAMPAIGN_BOSSES[regionIndex(runLevel)] : "Devorador d’Estrelles";
+    $("boss-name").textContent = name.toLocaleUpperCase("ca-ES");
+    showBanner("⚠ BOSS · " + name.toLocaleUpperCase("ca-ES"), 2.8);
+    if (isArcade() && !endless) showRadio(["RESSÒ · CONTACTE", `${name} ens barra el pas. ${runLevel === FINAL_LEVEL ? "Derrota el boss i torna a casa." : "Derrota el boss per obrir el següent sector."}`]);
     A.bossWarn();
   }
 
@@ -1293,7 +1559,7 @@
           victoryTimer = 0.48;
           enemyBullets.length = 0;
         } else {
-          showBanner("CAP DERROTAT! +1500", 2.2);
+          showBanner("BOSS DERROTAT! +1500", 2.2);
           advanceWave();
         }
       } else {
@@ -1353,7 +1619,8 @@
       player.xp -= player.xpNext;
       player.lvl += 1;
       const oldCurve = 45 + player.lvl * 22 + Math.pow(player.lvl, 1.45) * 4;
-      player.xpNext = Math.round(oldCurve * (runDay === null ? isArcade() && !endless ? 1.53 : 1.28 : 1));
+      const longArcade = isArcade() && !endless ? (player.lvl <= 2 ? 1.53 : 1.82) : 1.28;
+      player.xpNext = Math.round(oldCurve * (runDay === null ? longArcade : 1));
       pendingLevelUps += 1;
     }
     if (pendingLevelUps > 0 && mode === "playing" && victoryTimer <= 0) openLevelUp();
@@ -1440,15 +1707,23 @@
 
   // --- ONADES ---
   function advanceWave() {
+    if (isArcade()) {
+      for (const e of enemies) {
+        if (!e.dead && e.formation && e.formation.state !== "dive") e.formation.state = "retreat";
+      }
+      arcadeDiveIn = 3.25;
+      spawnTimer = .7;
+    }
     wave += 1;
     waveTimer = mission.duration;
     resetSector();
     if (wave === mission.waves && !endless) {
-      spawnBoss();
+      if (isArcade() && !isBossLevel(runLevel)) beginFinalSquad();
+      else spawnBoss();
     } else if (endless && wave % 4 === 0) {
       spawnBoss();
     } else {
-      const eliteWave = !sector && wave >= 3 && wave % 2 === 1 && (!isArcade() || activeGunners().length < arcadeWave().guns);
+      const eliteWave = !isArcade() && !sector && wave >= 3 && wave % 2 === 1;
       showBanner(sector?.hint || (eliteWave ? `ONADA ${wave} · ENEMIC D’ELIT`
         : `ONADA ${wave}${endless ? " · INFINIT" : ` / ${mission.waves}`}`), 2.2);
       if (eliteWave) {
@@ -1459,7 +1734,9 @@
         elite.hp = elite.maxHp = Math.round(elite.hp * 1.12);
       }
       // Petita cura de respir en canviar d'onada
-      player.hp = Math.min(player.maxHp, player.hp + difficulty().repair);
+      const routeRepair = isArcade() && !endless && !narrowArcade() && runDifficulty === "normal"
+        ? Math.floor((runLevel - 1) / 5) : 0;
+      player.hp = Math.min(player.maxHp, player.hp + difficulty().repair + routeRepair);
     }
   }
 
@@ -1468,13 +1745,20 @@
     if (mode === "ended") return;
     clearInput();
     mode = "ended";
+    lastRunVictory = victory;
+    if (isArcade() && victory && !endless) completeArcadeLevel();
     const dailyBest = stats.daily?.day === runDay ? stats.daily.score : 0;
     const sectorRun = mission === MISSIONS.sectors;
     const story = $("end-story");
-    story.hidden = !sectorRun || endless;
+    story.hidden = !(sectorRun || isArcade()) || endless;
     story.textContent = victory
       ? "Ressò a NOVA: Tota la flota ha passat. Ens has obert camí."
       : "Ressò a NOVA: Hem perdut el senyal. La flota continua atrapada.";
+    if (isArcade() && !endless) story.textContent = !victory
+      ? "Ressò: hem perdut el senyal de NOVA. Pots repetir el nivell."
+      : runLevel === FINAL_LEVEL ? "Ressò: les tres naus són a casa. Gràcies, NOVA."
+      : isBossLevel(runLevel) ? `Ressò: corredor obert. Rumb a ${REGIONS[regionIndex(runLevel + 1)].name}.`
+      : "Ressò: tenim pas. Seguim cap a la següent balisa.";
     radio.hidden = true;
     const missionId = Object.keys(MISSIONS).find(id => MISSIONS[id] === mission);
     let isNewRecord;
@@ -1491,7 +1775,7 @@
     }
 
     const cleared = Math.max(0, wave - 1) + Number(victory);
-    const total = Math.floor((cleared * 18 + kills * 1.35 + (victory || bossDefeatedOnce ? 75 : 0)) * difficulty().bounty);
+    const total = Math.floor((cleared * 18 + kills * 1.35 + (bossDefeatedOnce || (victory && !isArcade()) ? 75 : 0)) * difficulty().bounty);
     const earn = Math.max(0, total - creditedBounty);
     creditedBounty += earn;
     fleet.credits = Math.min(Number.MAX_SAFE_INTEGER, fleet.credits + earn);
@@ -1506,14 +1790,19 @@
     saveStats(stats);
 
     $("end-eyebrow").textContent = victory ? "VICTÒRIA TOTAL" : "MISSIÓ ACABADA";
-    $("end-title").textContent = victory ? "Devorador derrotat!" : "Nau destruïda";
+    $("end-title").textContent = victory
+      ? isArcade() ? runLevel === FINAL_LEVEL ? "Campanya completada!" : isBossLevel(runLevel) ? "Boss derrotat!" : "Nivell superat!" : "Devorador derrotat!"
+      : "Nau destruïda";
     $("end-new-record").classList.toggle("hidden", !isNewRecord);
     $("end-score").textContent = score.toLocaleString("ca-ES");
     $("end-wave").textContent = String(wave);
     $("end-kills").textContent = String(kills);
     $("end-time").textContent = fmtTime(runTime);
-    $("end-extra").textContent = `${isArcade() ? mission.name : "Vol lliure · " + (mission === MISSIONS.classic ? "Onades" : mission.name)} · ${difficulty().name} · Millor ratxa: ${bestCombo} ${bestCombo === 1 ? "baixa" : "baixes"}${mission === MISSIONS.sectors ? " · Objectius: " + sectorGoals + "/2" : ""}`;
-    $("btn-endless").classList.toggle("hidden", !victory);
+    $("end-extra").textContent = `${isArcade() ? `Nivell ${runLevel} · ${currentRegion().name}` : "Vol lliure · " + (mission === MISSIONS.classic ? "Onades" : mission.name)} · ${difficulty().name} · Millor ratxa: ${bestCombo} ${bestCombo === 1 ? "baixa" : "baixes"}${mission === MISSIONS.sectors ? " · Objectius: " + sectorGoals + "/2" : ""}`;
+    const next = $("btn-next-level");
+    next.classList.toggle("hidden", !(victory && isArcade() && !endless && runLevel < FINAL_LEVEL));
+    next.textContent = `Següent: nivell ${runLevel + 1}`;
+    $("btn-endless").classList.toggle("hidden", !victory || (isArcade() && runLevel < FINAL_LEVEL));
 
     if (victory) A.victory();
     else A.gameOver();
@@ -1671,22 +1960,33 @@
     }
 
     // Temporitzador d'onada
-    if (!boss) {
+    if (!boss && !finalSquad) {
       waveTimer -= dt;
       if (waveTimer <= 0) advanceWave();
     }
 
+    if (isArcade()) orderArcadeDive(dt);
+
     // Spawn d'enemics
+    if (finalSquad) tickFinalSquad();
+    if (victoryTimer > 0) return;
     spawnTimer -= dt;
-    if (spawnTimer <= 0) {
+    if (spawnTimer <= 0 && !finalSquad) {
       // A lengthy boss duel should not keep restocking its escorts forever.
-      const cap = boss ? (isArcade() && runTime - boss.arrivedAt > 32 ? 0 : 8) : Math.min(34, 10 + wave * 4);
+      const cap = boss ? (isArcade() && runTime - boss.arrivedAt > 32 ? 0 : 8)
+        : isArcade() ? Math.min(23, 9 + wave * 3) : Math.min(34, 10 + wave * 4);
       if (enemies.length < cap) {
         const rateBase = Math.max(0.45, 1.38 - wave * 0.12);
         spawnTimer = (isArcade() ? (boss ? 4.3 : arcadeWave().interval) : boss ? 2.2 : rateBase) * (runRule?.spawnRate ?? 1) * difficulty().spawn;
         const r = Math.random();
         if (isArcade()) {
           spawnArcadeFormation();
+          if (!boss && !endless && wave >= 3 && formation % 3 === 0) {
+            spawnEnemy("rock");
+            const rock = enemies[enemies.length - 1];
+            rock.entryX = W * (formation % 2 ? .36 : .64);
+            rock.x = rock.entryX;
+          }
         } else if (wave === 1) {
           spawnEnemy(r < 0.72 ? "scout" : "rock");
         } else if (wave === 2) {
@@ -1831,7 +2131,7 @@
       }
     }
 
-    // Enemics i Cap Final
+    // Enemics i boss final
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       if (e.dead) { enemies.splice(i, 1); continue; }
@@ -1845,7 +2145,9 @@
       if (isArcade()) {
         if (e.isBoss) updateArcadeBoss(e, dt);
         else updateArcadeEnemy(e, dt);
-        if (e.y > H + e.r + 8) { enemies.splice(i, 1); continue; }
+        if (e.y > H + e.r + 8 || (e.formation?.state === "retreat" && e.y < -75)) {
+          enemies.splice(i, 1); continue;
+        }
       } else if (e.isBoss) {
         updateBoss(e, dt, dx, dy, dist);
       } else if (e.type === "shooter") {
@@ -2052,9 +2354,9 @@
 
     lvlLabel.textContent = `NV ${player.lvl}`;
     xpFill.style.width = `${Math.min(100, (player.xp / player.xpNext) * 100)}%`;
-    waveText.textContent = endless ? `ONADA ${wave} · INF` : `ONADA ${wave} / ${mission.waves}`;
-    waveTimerEl.textContent = boss ? "CAP!" : fmtTime(Math.ceil(waveTimer));
-    waveProgress.style.transform = "scaleX(" + (boss ? Math.max(0, boss.hp / boss.maxHp) : Math.max(0, waveTimer / mission.duration)) + ")";
+    waveText.textContent = endless ? `ONADA ${wave} · INF` : isArcade() ? `N${runLevel} · ${wave}/${mission.waves}` : `ONADA ${wave} / ${mission.waves}`;
+    waveTimerEl.textContent = boss ? "BOSS!" : finalSquad ? fmtTime(Math.ceil(Math.max(0, 32 - (runTime - finalSquad.at)))) : fmtTime(Math.ceil(waveTimer));
+    waveProgress.style.transform = "scaleX(" + (boss ? Math.max(0, boss.hp / boss.maxHp) : Math.max(0, finalSquad ? 1 - (runTime - finalSquad.at) / 32 : waveTimer / mission.duration)) + ")";
     scoreText.textContent = score.toLocaleString("ca-ES");
     killsText.textContent = `${kills} ${kills === 1 ? "baixa" : "baixes"}`;
     overchargePill.classList.toggle("hidden", player.overcharge <= 0);
@@ -2177,6 +2479,11 @@
       }
     }
     ctx.globalAlpha = 1;
+    if (mode !== "menu" && isArcade()) {
+      // A low-opacity sector tint: the hostile shot palette stays untouched.
+      ctx.fillStyle = `rgba(${currentRegion().tone.join(",")},.065)`;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     if (mission === MISSIONS.sectors && wave === 1 && !endless && mode !== "menu") drawWreckField();
     drawSectors();
@@ -2196,6 +2503,16 @@
       ctx.moveTo(20, y + 22);
       ctx.lineTo(W - 20, y + 22);
       ctx.stroke();
+      if (boss?.safeGap) {
+        const x = boss.safeGap * W;
+        const span = W * .115;
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(110,235,235,.16)";
+        ctx.fillRect(x - span, y - 16, span * 2, 35);
+        ctx.strokeStyle = "#94fcff";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x - span, y - 16, span * 2, 35);
+      }
       ctx.restore();
     }
 
@@ -2252,7 +2569,7 @@
       ctx.restore();
     }
 
-    // Telègraf del cap final
+    // Telègraf del boss final
     if (boss && boss.chargeState === "telegraph") {
       ctx.save();
       ctx.strokeStyle = "rgba(255, 92, 92, .75)";
@@ -2523,6 +2840,7 @@
     A.click();
     refreshMissionMenu();
     refreshMenuStats();
+    refreshHangar();
   }));
   document.querySelectorAll("[data-mission]").forEach(b => b.addEventListener("click", () => {
     if (selectedGameplay !== "free") return;
@@ -2544,8 +2862,14 @@
     openLevelUp(true);
   });
   $("btn-play").addEventListener("click", () => startGame(selectedShipId));
-  $("btn-retry").addEventListener("click", () => startGame(selectedShipId));
-  $("btn-restart-pause").addEventListener("click", () => startGame(selectedShipId));
+  $("btn-next-level").addEventListener("click", () => {
+    if (mode !== "ended" || !isArcade() || !lastRunVictory || endless || runLevel >= FINAL_LEVEL || runLevel + 1 > frontier()) return;
+    selectedLevel = runLevel + 1;
+    campaignPage = regionIndex(selectedLevel);
+    startGame(selectedShipId, selectedLevel);
+  });
+  $("btn-retry").addEventListener("click", () => startGame(selectedShipId, runLevel));
+  $("btn-restart-pause").addEventListener("click", () => startGame(selectedShipId, runLevel));
   $("btn-resume").addEventListener("click", togglePause);
   $("btn-pause").addEventListener("click", togglePause);
   $("btn-home-pause").addEventListener("click", goHome);
@@ -2553,6 +2877,7 @@
 
   $("btn-endless").addEventListener("click", () => {
     endless = true;
+    finalSquad = null;
     endScreen.classList.add("hidden");
     mode = "playing";
     player.hp = player.maxHp;

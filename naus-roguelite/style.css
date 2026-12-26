@@ -826,3 +826,31 @@ h2 {
 .gameplay-grid .mission-card[aria-pressed="true"] { box-shadow:inset 0 2px var(--cyan); }
 .gameplay-note { margin:-7px 0 12px; }
 #free-missions[hidden], #btn-aim[hidden] { display:none; }
+
+/* Flight route: five steps per sector, with separate cleared/locked states. */
+.campaign-route { margin: 0 0 15px; padding: 10px 11px 8px; border: 1px solid #2e465d; border-radius: 12px; background: #0c1929; }
+.campaign-route[hidden], #campaign-save-note[hidden] { display: none; }
+.campaign-heading, .campaign-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.campaign-heading h2 { margin:0; }
+#campaign-progress { color:#b3cbde; font-size:.72rem; white-space:nowrap; }
+.campaign-nav { margin:5px 0 7px; }
+.campaign-sector { text-align:center; min-width:0; }
+.campaign-sector strong, .campaign-sector small { display:block; line-height:1.2; }
+.campaign-sector strong { color:#e7f6ff; font-size:.87rem; }
+.campaign-sector small { color:#9db6cc; font-size:.66rem; margin-top:3px; }
+.route-arrow, .campaign-stop { border:1px solid #36506b; border-radius:8px; background:#15283a; color:#e7f6ff; font:inherit; font-weight:800; }
+.route-arrow { width:42px; min-height:42px; font-size:1.22rem; }
+.campaign-stops { position:relative; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+.campaign-stops::before { content:""; position:absolute; top:50%; left:6%; right:6%; height:2px; background:#36506b; }
+.campaign-stop { z-index:0; min-height:44px; padding:3px 1px; line-height:1.1; font-variant-numeric:tabular-nums; }
+.campaign-stop small { display:block; margin-top:3px; font-size:.66rem; color:#bacce0; }
+.campaign-stop.done small { color:#67e8b3; }
+.campaign-stop[aria-pressed="true"] { border-color:#ffe080; background:#443414; color:#fff1b1; }
+.route-arrow:disabled, .campaign-stop:disabled { opacity:.63; cursor:default; }
+.route-arrow:focus-visible, .campaign-stop:focus-visible { outline:2px solid #a6edff; outline-offset:2px; }
+#campaign-level-note, #campaign-save-note { margin:6px 0 0; }
+
+.campaign-briefing { color:#bcd3e6; border-left:2px solid #417889; padding-left:8px; margin:7px 0 2px; font-size:.72rem; line-height:1.35; }
+.campaign-briefing:empty { display:none; }
+.campaign-stop.boss-stop small { color:#ffc994; font-weight:900; letter-spacing:.03em; }
+.campaign-stop.boss-stop.done small { color:#67e8b3; }

@@ -7,7 +7,7 @@
 <meta name="description" content="Sobreviu a onades espacials, millora la teva nau i derrota el Devorador d'Estrelles. Juga directament al navegador des de mòbil o ordinador.">
 <meta name="theme-color" content="#070a18">
 <link rel="icon" type="image/jpeg" href="../img/nova-cover.jpg">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <canvas id="game-canvas" aria-label="Camp de batalla espacial de NOVA"></canvas>
@@ -53,13 +53,13 @@
       </div>
     </div>
 
-    <!-- BARRA DEL CAP FINAL -->
+    <!-- BARRA DEL BOSS FINAL -->
     <div id="boss-hud" class="boss-hud hidden">
-      <div class="boss-name">EL DEVORADOR D'ESTRELLES</div>
+      <div class="boss-name" id="boss-name">EL DEVORADOR D'ESTRELLES</div>
       <div class="boss-bar"><div id="boss-fill" class="boss-fill"></div></div>
     </div>
 
-    <!-- AVÍS D'ONADA / CAP -->
+    <!-- AVÍS D'ONADA / BOSS -->
 
     <aside id="mission-radio" class="mission-radio" role="status" hidden>
       <strong id="radio-source"></strong>
@@ -104,10 +104,24 @@
       <fieldset class="mission-picker">
         <legend class="section-label">Modalitat</legend>
         <div class="gameplay-grid">
-          <button type="button" class="mission-card" data-gameplay="arcade" aria-pressed="true"><strong>Normal · Arcade</strong><small>Moviment horitzontal</small></button>
+          <button type="button" class="mission-card" data-gameplay="arcade" aria-pressed="true"><strong>Normal · Arcade</strong><small>Campanya · 30 nivells</small></button>
           <button type="button" class="mission-card" data-gameplay="free" aria-pressed="false"><strong>Vol lliure</strong><small>Moviment en totes direccions</small></button>
         </div>
       </fieldset>
+      <section id="campaign-route" class="campaign-route" aria-label="Recorregut de la campanya">
+        <div class="campaign-heading">
+          <h2 class="section-label">Recorregut</h2><span id="campaign-progress">0 / 30 superats</span>
+        </div>
+        <div class="campaign-nav">
+          <button type="button" class="route-arrow" id="campaign-prev" aria-label="Sector anterior">‹</button>
+          <div class="campaign-sector"><strong id="campaign-name"></strong><small id="campaign-page"></small></div>
+          <button type="button" class="route-arrow" id="campaign-next" aria-label="Sector següent">›</button>
+        </div>
+        <div class="campaign-stops" id="campaign-stops" aria-label="Nivells del sector"></div>
+        <p id="campaign-level-note" class="mission-note" aria-live="polite"></p>
+        <p id="campaign-briefing" class="campaign-briefing"></p>
+        <p id="campaign-save-note" class="mission-note" role="status" hidden></p>
+      </section>
       <fieldset id="free-missions" class="mission-picker" hidden>
         <legend class="section-label">Tria la missió</legend>
         <div class="mission-grid">
@@ -195,6 +209,7 @@
         <div><strong id="end-time">00:00</strong><span>Temps</span></div>
       </div>
       <div class="stack-actions">
+        <button type="button" id="btn-next-level" class="btn-primary hidden">Següent nivell</button>
         <button type="button" id="btn-endless" class="btn-primary hidden">Seguir en mode infinit</button>
         <button type="button" id="btn-retry" class="btn-primary">Tornar a jugar</button>
         <button type="button" id="btn-home-end" class="btn-ghost">Menú principal</button>
@@ -204,6 +219,6 @@
 
   <script src="audio.js"></script>
   <script src="fleet-art.js?v=5"></script>
-  <script src="game.js?v=10"></script>
+  <script src="game.js?v=14"></script>
 </body>
 </html>
